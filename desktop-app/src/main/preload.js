@@ -1,0 +1,44 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('electronAPI', {
+  // Configurazione
+  loadConfig: () => ipcRenderer.invoke('config:load'),
+  saveConfig: (config) => ipcRenderer.invoke('config:save', config),
+
+  // Dati locali
+  saveData: (filename, data) => ipcRenderer.invoke('data:save', { filename, data }),
+  loadData: (filename) => ipcRenderer.invoke('data:load', filename),
+  listData: () => ipcRenderer.invoke('data:list'),
+  saveArchivio: (filename, data) => ipcRenderer.invoke('archive:save', { filename, data }),
+  eliminaGara: (id) => ipcRenderer.invoke('gara:delete', id),
+
+  // Shell
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+
+  // PDF
+  savePdf: (html, filename, json) => ipcRenderer.invoke('pdf:save', { html, filename, json }),
+  saveFile: (filename, base64, subdir) => ipcRenderer.invoke('file:save', { filename, base64, subdir }),
+  openPath: (p) => ipcRenderer.invoke('shell:openPath', p),
+  resultsDir: () => ipcRenderer.invoke('results:dir'),
+  chooseResultsDir: () => ipcRenderer.invoke('results:choose'),
+  openResultsDir: () => ipcRenderer.invoke('results:open'),
+
+  // Foto delle auto (Airtable -> disco)
+  fotoMappa: () => ipcRenderer.invoke('foto:map'),
+  fotoSync: (opts) => ipcRenderer.invoke('foto:sync', opts),
+  fotoDir: () => ipcRenderer.invoke('foto:dir'),
+  fotoApri: () => ipcRenderer.invoke('foto:open'),
+  onFotoProgress: (cb) => ipcRenderer.on('foto:progress', (_, d) => cb(d)),
+
+  // Seriale (diagnostica DS-300)
+  serialList:    () => ipcRenderer.invoke('serial:list'),
+  serialOpen:    (opts) => ipcRenderer.invoke('serial:open', opts),
+  serialClose:   () => ipcRenderer.invoke('serial:close'),
+  serialWrite:   (bytes) => ipcRenderer.invoke('serial:write', bytes),
+  serialSaveLog: (text, filename) => ipcRenderer.invoke('serial:saveLog', { text, filename }),
+  onSerialData:   (cb) => ipcRenderer.on('serial:data',   (_, d) => cb(d)),
+  onSerialStatus: (cb) => ipcRenderer.on('serial:status', (_, d) => cb(d)),
+
+  // Versione app
+  version: '1.0.0'
+});
