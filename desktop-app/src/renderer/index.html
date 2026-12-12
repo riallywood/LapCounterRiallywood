@@ -1028,6 +1028,8 @@ La Dashboard propone due righe di box:
 - **Gara singola, Torneo, Gara a rotazione, Playoff**
 - **24 Ore, Prove libere, Mondiale, Ranking piloti**
 
+**Senso di marcia.** All'inizio di ogni gara (gara singola, torneo, gara a rotazione, playoff, 24 Ore, prove libere) l'app chiede se si corre in senso **orario** (proposto per primo) o **antiorario**. Lo chiede una volta sola: vale per tutte le batterie e le manche di quella gara. Il playoff nato da un torneo eredita il senso del torneo.
+
 ### Gara singola
 Una gara veloce con i piloti e le auto che scegli, a giri o a tempo.
 
@@ -1085,6 +1087,7 @@ Il ranking è un rating **Elo a coppie**.
 ## 6. Analisi
 
 - **Analisi corsie:** confronto delle corsie a partire dai risultati delle gare.
+- **Database giri:** ogni giro vero (non le simulazioni) è salvato con data e ora, tipo di gara, evento, batteria, circuito, senso di marcia, corsia, pilota, auto, classe, TR e magnete dell'auto in quel momento, numero e tempo del giro. Il file `Giri_tutti.csv` è nella cartella risultati, sotto *Database giri*. Nei giri registrati prima del 12 dicembre 2026 il magnete è vuoto.
 - **Statistiche per corsia avanzate:** analizza i singoli giri registrati nel database dei giri. Le gare simulate e quelle precedenti all'introduzione del database non ci sono.
   - **Filtri:** circuito, senso di marcia, tipo di gara, data, giro minimo (parte dal valore delle Impostazioni, 14 s) e scarto incidente (predefinito 30%).
   - **Scarti:** prima i giri segnalati (partenza, anomalo, escluso, corretto), poi i giri sotto il minimo (falsi passaggi), poi i giri oltre il 30% sopra il migliore dello stesso pilota sulla stessa corsia (incidenti, contati a parte).
@@ -1428,11 +1431,7 @@ tools/             script di supporto
             <input type="text" id="set-circuito" value="Riallywood47" style="width:200px">
           </div>
           <div class="settings-row">
-            <div class="settings-row-label"><strong>Senso di marcia</strong><span>Cambialo qui quando inverti il senso della pista: vale per i giri registrati da quel momento, lo storico non cambia</span></div>
-            <select id="set-senso" style="width:200px"><option value="orario">Orario</option><option value="antiorario">Antiorario</option></select>
-          </div>
-          <div class="settings-row">
-            <div class="settings-row-label"><strong>Database giri</strong><span>Ogni giro (gare, tornei, playoff, prove libere; non le simulazioni) viene salvato con pilota, corsia, auto, data e tempo. File CSV nella cartella risultati → «Database giri»: Giri_tutti, Record_auto, Record_piloti</span></div>
+            <div class="settings-row-label"><strong>Database giri</strong><span>Ogni giro (gare, tornei, playoff, prove libere; non le simulazioni) viene salvato con pilota, corsia, auto (con TR e magnete del momento), data, senso di marcia e tempo. Il senso di marcia si sceglie all'inizio di ogni gara. File CSV nella cartella risultati → «Database giri»: Giri_tutti, Record_auto, Record_piloti</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-secondary" type="button" onclick="giriApriCartella()">📂 Apri cartella</button>
               <button class="btn btn-secondary" type="button" onclick="giriRicalcolaUI()" title="Ricostruisce i record di auto e piloti da tutti i giri salvati">↻ Ricalcola record</button>
@@ -2823,7 +2822,7 @@ function openModalAvvioGara() {
   openModal('modal-avvio-gara');
 }
 
-function avviaGaraSingola(simula = true) {
+async function avviaGaraSingola(simula = true) {
   const laneNames = STATE.config.lanes || LANES.map(l => l.label);
   const setup = LANES.map((lane, i) => ({
     lane,
@@ -2839,6 +2838,7 @@ function avviaGaraSingola(simula = true) {
     toast('Seleziona almeno un pilota', 'error');
     return;
   }
+  const senso = await chiediSenso('questa gara'); if (!senso) return;
 
   // Salva configurazione per la prossima gara
   const lastSetup = { _v: 2 };
@@ -2851,7 +2851,7 @@ function avviaGaraSingola(simula = true) {
   const tipo   = document.getElementById('gs-tipo').value;
   const valore = parseInt(document.getElementById('gs-valore').value) || 10;
 
-  showLiveRace(setup, { tipo, valore, dataGara: dataScelta((document.getElementById('gs-data') || {}).value) }, simula);
+  showLiveRace(setup, { tipo, valore, dataGara: dataScelta((document.getElementById('gs-data') || {}).value), sensoMarcia: senso }, simula);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -3033,7 +3033,7 @@ async function esciDalTorneo(torneo, dopo) {
 }
 function pageDiTorneo(t) { return t && t.playoff ? 'playoff' : (t && t.modalita === 'rotazione' ? 'rotazione' : 'torneo'); }
 
-function creaTorneo() {
+async function creaTorneo() {
   if (window._mtModo === 'playoff') return poCreaDaMenu();
   const nome = document.getElementById('mt-nome').value.trim();
   if (!nome) { toast('Inserisci il nome del torneo', 'error'); return; }
@@ -3048,6 +3048,7 @@ function creaTorneo() {
   }
 
   const mond = rot ? null : mondLeggiModale(); if (mond === undefined) return;
+  const senso = await chiediSenso(rot ? 'questa gara a rotazione' : 'questo torneo', true); if (!senso) return;
   const schedule = rot ? generateScheduleRotazione(pilotiSelezionati) : generateScheduleTorneo(pilotiSelezionati);
   if (!schedule) {
     toast('Errore nella generazione dello schedule, riprova', 'error');
@@ -3067,6 +3068,7 @@ function creaTorneo() {
     piloti: pilotiSelezionati,
     schedule,
     creato: dataScelta((document.getElementById('mt-data') || {}).value),
+    sensoMarcia: senso,
     stato: 'attivo',
     modalita: rot ? 'rotazione' : 'torneo',
     mondiale: mond,
@@ -4055,12 +4057,12 @@ function rotRisultatoTempo(torneo, bi, bat, T, x, G) {
   const somma = a => a.reduce((s, y) => s + y, 0);
   return {
     id: 'gara-' + Date.now(), data: torneo.creato || new Date().toISOString(), tipo: 'tempo', valore: torneo.valore, simulata: !!x.simula,
-    modalita: 'rotazione', torneoId: torneo.id, torneoNome: torneo.nome, playoffId: torneo.playoffId || null, batteria: bi + 1, circuito: giriCirc(), sensoMarcia: giriSenso(),
+    modalita: 'rotazione', torneoId: torneo.id, torneoNome: torneo.nome, playoffId: torneo.playoffId || null, batteria: bi + 1, circuito: giriCirc(), sensoMarcia: torneo.sensoMarcia ? sensoNorm(torneo.sensoMarcia) : giriSenso(),
     classifica: ord.map((r, i) => {
       const t = T.find(z => z.ti === r.ti), a = t && t.auto, p = r.pilota;
       return { pos: i + 1, lane: r.laneId, laneLabel: LANES[r.li].label, laneName: o24LaneNome(r.li),
         pilota: { id: p.id, nome: p.Nome, cognome: p.Cognome, nick: p.Nickname, ...(isDefaultPilota(p) ? { default: true } : {}) },
-        auto: a ? { id: a.id, nome: a.Auto || a.Marca || '', categoria: a.Categoria || '', classe: a.Classe || '', tr: a.TR || '' } : null,
+        auto: a ? { id: a.id, nome: a.Auto || a.Marca || '', categoria: a.Categoria || '', classe: a.Classe || '', tr: a.TR || '', magnete: !!a.Magnet } : null,
         giri: r.giri, totalTime: somma(r.laps), ritardo: r.ritardo, bestLap: r.bestLap, avgLap: r.avg, laps: r.laps,
         distacco: r.gapMs != null ? r.gapMs : 0, giriRit: r.giriRit || 0, stimato: !!r.stimato,
         ...((r.corr && r.corr.length) ? { correzioni: r.corr.map(c => ({ tipo: c })) } : {}) };
@@ -4231,6 +4233,7 @@ function startBatteria(simula) {
     playoffId: torneo.playoffId || null,
     modalita: torneo.modalita || 'torneo',
     dataGara: torneo.creato,
+    sensoMarcia: torneo.sensoMarcia || null,
     ritardi: torneo.modalita === 'rotazione' ? rotRitardi(torneo, bi) : null,
   };
 
@@ -4342,7 +4345,7 @@ function poCrea(o) {
   const primo = d.findIndex(x => x > 0);
   const po = {
     id: Date.now(), nome: o.nome, creato: o.creato || new Date().toISOString(), tipo: o.tipo || 'tempo', valore: o.valore || (o.tipo === 'giri' ? 4 : 2.5),
-    piloti: o.piloti, autoCorsia: (o.autoCorsia || []).slice(), origine: o.origine || 'menu', torneoRef: o.torneoRef || null,
+    piloti: o.piloti, autoCorsia: (o.autoCorsia || []).slice(), origine: o.origine || 'menu', torneoRef: o.torneoRef || null, sensoMarcia: o.sensoMarcia ? sensoNorm(o.sensoMarcia) : null,
     stato: 'assegnazione',
     turni: PO_TURNI.map((t, i) => ({ k: t.k, nome: t.nome, attivo: i >= primo, diretti: d[i], slot: [null, null, null, null], torneo: null, ris: null, concluso: false }))
   };
@@ -4500,7 +4503,7 @@ function poCreaTorneoTurno(po, tu) {
   const schedule = [0, 1, 2, 3].map(b => ({ id: b, label: 'Manche ' + (b + 1), racers: piloti.map((_, k) => ({ playerIdx: k, lane: LANES[(k + b) % 4] })) }));
   return {
     id: Date.now() + Math.floor(Math.random() * 1000), nome: po.nome + ' · ' + tu.nome, batterie: 4, tipo: po.tipo === 'tempo' ? 'tempo' : 'giri', valore: po.valore,
-    piloti, schedule, creato: po.creato, stato: 'attivo', modalita: 'rotazione',
+    piloti, schedule, creato: po.creato, sensoMarcia: po.sensoMarcia || null, stato: 'attivo', modalita: 'rotazione',
     autoCorsia: (po.autoCorsia || []).slice(), risultati: {}, playoff: true, playoffId: po.id, turno: tu.k
   };
 }
@@ -4836,13 +4839,14 @@ async function poNuovo() {
   openModalNuovoTorneo('playoff');
 }
 // Creazione dal menu (stessa maschera del torneo: nome, data, giri, auto, piloti 6–12)
-function poCreaDaMenu() {
+async function poCreaDaMenu() {
   const nome = (document.getElementById('mt-nome').value || '').trim();
   if (!nome) { toast('Inserisci il nome del playoff', 'error'); return; }
   const piloti = [...document.querySelectorAll('#mt-piloti-check input:checked')].map(cb => STATE.piloti.find(p => p.id === cb.value)).filter(Boolean);
   if (piloti.length < PO_MIN || piloti.length > PO_MAX) { toast('Il playoff richiede da 6 a 12 piloti', 'error'); return; }
   const mond = mondLeggiModale(); if (mond === undefined) return;
-  const po = poCrea({ nome, creato: dataScelta((document.getElementById('mt-data') || {}).value), valore: rotParseMin(document.getElementById('mt-val').value, 2.5), tipo: 'tempo',
+  const senso = await chiediSenso('questo playoff', true); if (!senso) return;
+  const po = poCrea({ nome, creato: dataScelta((document.getElementById('mt-data') || {}).value), valore: rotParseMin(document.getElementById('mt-val').value, 2.5), tipo: 'tempo', sensoMarcia: senso,
     piloti, autoCorsia: LANES.map((_, i) => (document.getElementById('mt-auto-' + i) || {}).value || null), origine: 'menu' });
   if (!po) { toast('Numero di piloti non valido', 'error'); return; }
   po.mondiale = mond;
@@ -4862,7 +4866,7 @@ async function playoffDaTorneo(torneo) {
   }
   const giri = await poChiediGiri(2.5); if (giri == null) return;
   const ordine = (torneo.classificaFinale && torneo.classificaFinale.length) ? torneo.classificaFinale.map(x => x.id) : torneoFinaleCalcola(torneo).sorted.map(([id]) => id);
-  const po = poCrea({ nome: torneo.nome, creato: torneo.creato, valore: giri, tipo: 'tempo', piloti: torneo.piloti,
+  const po = poCrea({ nome: torneo.nome, creato: torneo.creato, valore: giri, tipo: 'tempo', piloti: torneo.piloti, sensoMarcia: torneo.sensoMarcia || null,
     autoCorsia: torneo.autoCorsia, origine: 'torneo', ordine, torneoRef: { id: torneo.id, nome: torneo.nome, puntiSprint: torneo.puntiSprint || {}, mondEsclusi: torneo.mondEsclusi, ordine, nomi: Object.fromEntries(torneo.piloti.map(p => [p.id, nomePilota(p)])) } });
   if (!po) return;
   po.mondiale = torneo.mondiale || null;
@@ -5398,7 +5402,7 @@ function poRitira(id) {
   const resto = po.piloti.filter(p => p.id !== id); if (resto.length === po.piloti.length) return;
   const ordine = po.torneoRef && po.torneoRef.ordine ? po.torneoRef.ordine.filter(x => x !== id) : null;
   const tr = po.torneoRef ? Object.assign({}, po.torneoRef, { ordine }) : null;
-  const n = poCrea({ nome: po.nome, creato: po.creato, valore: po.valore, tipo: po.tipo === 'tempo' ? 'tempo' : 'giri', piloti: resto, autoCorsia: po.autoCorsia, origine: po.origine, torneoRef: tr, ordine });
+  const n = poCrea({ nome: po.nome, creato: po.creato, valore: po.valore, tipo: po.tipo === 'tempo' ? 'tempo' : 'giri', piloti: resto, autoCorsia: po.autoCorsia, origine: po.origine, torneoRef: tr, ordine, sensoMarcia: po.sensoMarcia });
   if (!n) return;
   n.id = po.id; n.mondiale = po.mondiale || null;
   window._playoff = n; window._poSel = null; poSalvaAuto(); poRender();
@@ -6966,7 +6970,7 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
         laneLabel: ls.lane.label,
         laneName:  ls.laneName || ls.lane.label,
         pilota:    ls.pilota ? { id: ls.pilota.id, nome: ls.pilota.Nome, cognome: ls.pilota.Cognome, nick: ls.pilota.Nickname, ...(isDefaultPilota(ls.pilota) ? { default: true } : {}) } : null,
-        auto:      ls.auto   ? { id: ls.auto.id, nome: ls.auto.Auto || ls.auto.Marca || '', categoria: ls.auto.Categoria || '', classe: ls.auto.Classe || '', tr: ls.auto.TR || '' } : null,
+        auto:      ls.auto   ? { id: ls.auto.id, nome: ls.auto.Auto || ls.auto.Marca || '', categoria: ls.auto.Categoria || '', classe: ls.auto.Classe || '', tr: ls.auto.TR || '', magnete: !!ls.auto.Magnet } : null,
         giri:      ls.currentLap,
         totalTime: ls.totalTime,
         ritardo:   ls.ritardo || 0,
@@ -6977,7 +6981,7 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
       })),
       ...(reale.pausa.elenco.length ? { pause: reale.pausa.elenco } : {}),
     };
-    risultato.circuito = giriCirc(); risultato.sensoMarcia = giriSenso();
+    risultato.circuito = giriCirc(); risultato.sensoMarcia = options.sensoMarcia ? sensoNorm(options.sensoMarcia) : giriSenso();
     if (!simula) {                                                       // database giri: un record per ogni giro (le simulazioni no)
       try {
         giriRegistra({ id: risultato.id, modalita: options.playoffId ? 'playoff' : (risultato.modalita === 'singola' ? 'gara singola' : risultato.modalita), evento: options.torneoNome || '', batteria: risultato.batteria,
@@ -7257,7 +7261,7 @@ function o24Sorteggia() {
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
   l.forEach((v, i) => { const s = document.getElementById('o24s-l-' + i); if (s) s.value = String(v); });
 }
-function o24CreaDaSetup() {
+async function o24CreaDaSetup() {
   const g = id => (document.getElementById(id) || {}).value || '';
   const n = parseInt(g('o24s-n'), 10) || 4, dur = Math.min(30, Math.max(1, parseFloat(g('o24s-dur')) || 6));
   const squadre = [], usati = new Set(), corsie = new Set();
@@ -7273,8 +7277,10 @@ function o24CreaDaSetup() {
     squadre.push({ id: 's' + i, nome, a, b, corsia0: li });
   }
   const autoCorsia = LANES.map((_, i) => g('o24s-al-' + i) || null);
-  const autoSnap = autoCorsia.map(id => { const au = (STATE.auto || []).find(x => x.id === id); return au ? { id: au.id, Auto: au.Auto, Marca: au.Marca, Classe: au.Classe, TR: au.TR, Categoria: au.Categoria } : null; });
-  const G = { id: Date.now(), autoCorsia, autoSnap, nome: g('o24s-nome').trim() || O24_NOME_DEF, creato: new Date().toISOString(), durataMin: dur, nBatterie: 4, squadre, batterie: [], stato: 'attivo', mediaSq: {} };
+  const autoSnap = autoCorsia.map(id => { const au = (STATE.auto || []).find(x => x.id === id); return au ? { id: au.id, Auto: au.Auto, Marca: au.Marca, Classe: au.Classe, TR: au.TR, Categoria: au.Categoria, Magnet: !!au.Magnet, ...(au.Default ? { Default: true } : {}) } : null; });
+  const nomeG = g('o24s-nome').trim() || O24_NOME_DEF;
+  const senso = await chiediSenso('questa ' + nomeG, true); if (!senso) return;
+  const G = { id: Date.now(), autoCorsia, autoSnap, nome: nomeG, creato: new Date().toISOString(), sensoMarcia: senso, durataMin: dur, nBatterie: 4, squadre, batterie: [], stato: 'attivo', mediaSq: {} };
   document.getElementById('o24-setup').remove();
   o24Salva(G).then(() => { showPage('ore24'); o24Render(); toast('🌙 ' + G.nome + ' creata'); });
 }
@@ -7592,7 +7598,7 @@ async function o24SalvaRecordBatteria(G, bat, T, t0) {
     const ord = bat.righe.slice().sort((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri));
     const risultato = {
       id: 'gara-24h-' + G.id + '-b' + bat.n, data: G.creato, tipo: 'tempo', valore: G.durataMin, simulata: !!bat.simulata, modalita: '24 ore',
-      torneoId: G.id, torneoNome: G.nome, playoffId: null, batteria: bat.n, circuito: giriCirc(), sensoMarcia: giriSenso(),
+      torneoId: G.id, torneoNome: G.nome, playoffId: null, batteria: bat.n, circuito: giriCirc(), sensoMarcia: G.sensoMarcia ? sensoNorm(G.sensoMarcia) : giriSenso(),
       classifica: ord.map((r, i) => {
         const a = o24AutoLane(G, r.li), p = r.pilota;
         return { pos: i + 1, lane: r.laneId, laneLabel: LANES[r.li].label, laneName: o24LaneNome(r.li), squadra: r.squadra, squadraIdx: r.ti,
@@ -7638,7 +7644,14 @@ function o24StoricoEvento(lista) {
 const GIRI_CIRCUITO_DEF = 'Riallywood47';
 const giriCircNorm = c => (String(c == null ? '' : c).trim() === 'Riallywood' ? 'Riallywood47' : String(c == null ? '' : c).trim());   // il vecchio nome di default diventa Riallywood47
 const giriCirc = () => { const c = (STATE.config || {}).circuito; return (typeof c === 'string' && c.trim()) ? giriCircNorm(c) : GIRI_CIRCUITO_DEF; };
-const giriSenso = () => ((STATE.config || {}).sensoMarcia === 'antiorario') ? 'antiorario' : 'orario';
+const giriSenso = () => ((STATE.config || {}).sensoMarcia === 'antiorario') ? 'antiorario' : 'orario';   // solo ripiego per gare iniziate con versioni vecchie
+const sensoNorm = s => s === 'antiorario' ? 'antiorario' : 'orario';
+// Senso di marcia: si chiede UNA volta all'inizio di ogni gara (default orario) e vale per tutte le sue batterie/manche. null = annullato
+function chiediSenso(cosa, piuBatterie) {
+  return dialogoScelta('Senso di marcia', 'In che senso si corre ' + (cosa || 'questa gara') + '?' + (piuBatterie ? '\nVale per tutte le batterie e le manche.' : ''),
+    [{ label: '↻ Orario', cls: 'btn-primary', valore: 'orario' }, { label: '↺ Antiorario', valore: 'antiorario' }, { label: 'Annulla', valore: null }]);
+}
+const sensoTxt = s => s ? (sensoNorm(s) === 'antiorario' ? '↺ antiorario' : '↻ orario') : '';
 const giriNomeP = p => p ? (((p.Nome || '') + ' ' + (p.Cognome || '')).trim() || p.Nickname || '') : '';
 const giriNomeA = a => a ? (a.Auto || a.Marca || '') : '';
 
@@ -7657,7 +7670,7 @@ async function giriRegistra(ses) {
         data: new Date(l.ts || ses.data || Date.now()).toISOString(),
         pilotaId: r.pilota ? r.pilota.id : null, pilota: giriNomeP(r.pilota),
         corsia: r.corsia, corsiaNome: r.corsiaNome || r.corsia,
-        autoId: r.auto ? r.auto.id : null, auto: giriNomeA(r.auto), classe: r.auto ? (r.auto.Classe || '') : '', tr: r.auto ? (r.auto.TR || '') : '',
+        autoId: r.auto ? r.auto.id : null, auto: giriNomeA(r.auto), classe: r.auto ? (r.auto.Classe || '') : '', tr: r.auto ? (r.auto.TR || '') : '', magnete: (r.auto && !aDef) ? !!r.auto.Magnet : null,
         stint: r.stint != null ? r.stint : 1, giro: i + 1, tempoMs: Math.round(l.t),
         circuito, sensoMarcia: senso, partenza, anomalo, escluso, corretto,
         validoRecord: !partenza && !anomalo && !escluso && !corretto && !pDef && !aDef,
@@ -7890,8 +7903,8 @@ function giriEsportaCsv() {                                      // riscrive i 3
     const tutti = [];
     for (const k of await mDbKeys('giri-')) { const r = await mDbLoad(k); if (r && r.giri) tutti.push(...r.giri); }
     tutti.sort((a, b) => String(a.data).localeCompare(String(b.data)));
-    const H = ['data', 'modalita', 'evento', 'batteria', 'circuito', 'senso_marcia', 'corsia', 'pilota', 'auto', 'classe', 'TR', 'stint', 'giro', 'tempo_s', 'tempo_ms', 'partenza', 'anomalo', 'escluso', 'corretto', 'valido_per_record', 'sessione'];
-    await salva('Giri_tutti.csv', [_csvRiga(H), ...tutti.map(g => _csvRiga([g.data, g.modalita, g.evento, g.batteria, g.circuito, g.sensoMarcia, g.corsiaNome || g.corsia, g.pilota, g.auto, g.classe, g.tr, g.stint, g.giro, _csvSec(g.tempoMs), g.tempoMs, g.partenza ? 'sì' : '', g.anomalo ? 'sì' : '', g.escluso ? 'sì' : '', g.corretto ? 'sì' : '', g.validoRecord ? 'sì' : '', g.sessione]))]);
+    const H = ['data', 'modalita', 'evento', 'batteria', 'circuito', 'senso_marcia', 'corsia', 'pilota', 'auto', 'classe', 'TR', 'stint', 'giro', 'tempo_s', 'tempo_ms', 'partenza', 'anomalo', 'escluso', 'corretto', 'valido_per_record', 'sessione', 'magnete'];
+    await salva('Giri_tutti.csv', [_csvRiga(H), ...tutti.map(g => _csvRiga([g.data, g.modalita, g.evento, g.batteria, g.circuito, g.sensoMarcia, g.corsiaNome || g.corsia, g.pilota, g.auto, g.classe, g.tr, g.stint, g.giro, _csvSec(g.tempoMs), g.tempoMs, g.partenza ? 'sì' : '', g.anomalo ? 'sì' : '', g.escluso ? 'sì' : '', g.corretto ? 'sì' : '', g.validoRecord ? 'sì' : '', g.sessione, g.magnete === true ? 'sì' : (g.magnete === false ? 'no' : '')]))]);
     const R = (await mDbLoad('recordgiri')) || { auto: {}, piloti: {} };
     const HR = ['circuito_senso', 'ambito', 'tempo_s', 'tempo_ms', 'pilota', 'auto', 'corsia', 'data', 'modalita', 'evento'];
     const righeRec = (map, chiave) => { const out = [];
@@ -7979,7 +7992,7 @@ async function plListaSessioni() {
   }).join('');
 }
 
-function plAvvia(simula) {
+async function plAvvia(simula) {
   const laneNames = STATE.config.lanes || LANES.map(l => l.label);
   const val = id => (document.getElementById(id) || {}).value || '';
   const setup = LANES.map((lane, i) => ({
@@ -7990,14 +8003,15 @@ function plAvvia(simula) {
   if (!setup.some(s => s.pilota)) { toast('Scegli almeno un pilota', 'error'); return; }
   const ls = { _v: 2 }; LANES.forEach((l, i) => { ls['pilota-' + i] = val('pl-pilota-' + i); ls['auto-' + i] = val('pl-auto-' + i); });
   try { localStorage.setItem('riallywood-last-setup-pl', JSON.stringify(ls)); } catch (e) {}
-  showProveLibere(setup, !!simula);
+  const senso = await chiediSenso('questa sessione di prove libere'); if (!senso) return;
+  showProveLibere(setup, !!simula, senso);
 }
 
 // ── schermata della sessione
-function showProveLibere(setup, simula) {
+function showProveLibere(setup, simula, sensoScelto) {
   if (document.getElementById('pl-overlay')) return;
   const SIM_VEL = 10;                                                    // simulazione: 17 s di giro scorrono in ~1,7 s
-  const pct = plSoglia(), circ = giriCirc(), senso = giriSenso();
+  const pct = plSoglia(), circ = giriCirc(), senso = sensoScelto ? sensoNorm(sensoScelto) : giriSenso();
   const minMs = (() => { const v = parseFloat((STATE.config || {}).giroMinimo); return (isFinite(v) ? v : 14) * 1000; })();
   const nuovoStint = (pilota, auto) => ({ pilota, auto, inizio: Date.now(), fine: null, laps: [] });
   const corsie = setup.filter(s => s.pilota).map(s => ({

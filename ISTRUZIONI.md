@@ -30,6 +30,8 @@ La Dashboard propone due righe di box:
 - **Gara singola, Torneo, Gara a rotazione, Playoff**
 - **24 Ore, Prove libere, Mondiale, Ranking piloti**
 
+**Senso di marcia.** All'inizio di ogni gara (gara singola, torneo, gara a rotazione, playoff, 24 Ore, prove libere) l'app chiede se si corre in senso **orario** (proposto per primo) o **antiorario**. Lo chiede una volta sola: vale per tutte le batterie e le manche di quella gara. Il playoff nato da un torneo eredita il senso del torneo.
+
 ### Gara singola
 Una gara veloce con i piloti e le auto che scegli, a giri o a tempo.
 
@@ -87,6 +89,7 @@ Il ranking è un rating **Elo a coppie**.
 ## 6. Analisi
 
 - **Analisi corsie:** confronto delle corsie a partire dai risultati delle gare.
+- **Database giri:** ogni giro vero (non le simulazioni) è salvato con data e ora, tipo di gara, evento, batteria, circuito, senso di marcia, corsia, pilota, auto, classe, TR e magnete dell'auto in quel momento, numero e tempo del giro. Il file `Giri_tutti.csv` è nella cartella risultati, sotto *Database giri*. Nei giri registrati prima del 12 dicembre 2026 il magnete è vuoto.
 - **Statistiche per corsia avanzate:** analizza i singoli giri registrati nel database dei giri. Le gare simulate e quelle precedenti all'introduzione del database non ci sono.
   - **Filtri:** circuito, senso di marcia, tipo di gara, data, giro minimo (parte dal valore delle Impostazioni, 14 s) e scarto incidente (predefinito 30%).
   - **Scarti:** prima i giri segnalati (partenza, anomalo, escluso, corretto), poi i giri sotto il minimo (falsi passaggi), poi i giri oltre il 30% sopra il migliore dello stesso pilota sulla stessa corsia (incidenti, contati a parte).
