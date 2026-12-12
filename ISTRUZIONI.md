@@ -21,7 +21,12 @@ Apri **Impostazioni** (in basso nel menu) e poi premi **Salva**.
 - **Termine gara.** *Bandiera a scacchi* (predefinito): arrivato il primo, gli altri completano solo il giro in corso. *Tutti i giri*: ogni pilota completa i giri previsti.
 - **Giro minimo (secondi).** Un passaggio che chiude un giro più corto di questo valore viene ignorato (falso segnale, altra auto, cambio corsia) e il suo tempo si somma al giro successivo. Predefinito 14 s. Con 0 il controllo è disattivato.
 - **Annunci vocali e effetti sonori.** Miglior giro della corsa e del torneo, metà gara, vincitore, fanfara a fine gara, rumore d'auto a ogni passaggio. Ognuno si attiva o disattiva, con il tasto *Prova*, e gli effetti hanno un loro volume.
-- **Cartella risultati.** Dove vengono salvati i PDF. Predefinita: `Documenti\Riallywood\Cartella risultati`.
+- **Cartella risultati.** Dove l'app salva tutti i suoi file. Predefinita: `Documenti\Riallywood\Cartella risultati`. Dentro ci sono sempre cinque sottocartelle:
+  - *Risultati GP*: PDF e dati JSON di tornei, gare a rotazione, playoff e GP;
+  - *Archivio gare*: una copia di ogni gara, i PDF delle gare singole e dello Storico;
+  - *Prove libere*: le sessioni di prove libere;
+  - *Database giri*: `Giri_tutti.xlsx`, `Record_auto.xlsx`, `Record_piloti.xlsx` (si aprono con Excel o LibreOffice Calc);
+  - *Classifica Mondiale*: l'Excel della classifica e le copie dopo ogni GP.
 
 ## 3. La Dashboard e i tipi di gara
 
@@ -59,7 +64,7 @@ Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a temp
 Classifica dei gran premi: contano i migliori 5 risultati.
 
 ### Simulazione
-Quasi ogni gara ha il tasto **Simula** (tempi casuali, per provare). **Le gare simulate non entrano nel database dei giri e non cambiano il ranking.**
+Quasi ogni gara ha il tasto **Simula** (tempi casuali, per provare). **Le gare e i tornei simulati non vengono salvati**: niente Storico, PDF, archivio, database giri, punti del Mondiale né ranking. Le gare di prova salvate con le versioni precedenti vengono tolte al primo avvio (una copia resta nella cartella dati, sottocartella `_eliminate`).
 
 ### Durante la gara
 Ogni corsia mostra l'**ultimo distacco dal leader**, misurato al suo ultimo passaggio. Cambia solo quando quella corsia taglia di nuovo il traguardo. Compare «N giri» solo se il pilota è davvero doppiato. Se una corsia era prima all'ultimo passaggio ed è stata superata, mostra «—» finché non ripassa.
@@ -67,7 +72,7 @@ Ogni corsia mostra l'**ultimo distacco dal leader**, misurato al suo ultimo pass
 ## 4. Classifiche, PDF e statistiche
 
 - **Classifiche** dopo ogni manche e finale: stessa schermata, per rotazione e playoff.
-- **PDF semplificati.** Torneo e rotazione: classifica, punti GP e tre tabelle pilota × corsia (migliore, posizione, media). Playoff: classifica e tabellone. Si salvano nella cartella risultati, insieme ai dati in formato JSON.
+- **PDF semplificati.** Torneo e rotazione: classifica, punti GP e tre tabelle pilota × corsia (migliore, posizione, media). Playoff: classifica e tabellone. Si salvano nella cartella risultati, sottocartella *Risultati GP*, insieme ai dati in formato JSON.
 - **Statistiche di fine gran premio:** risultati di piloti, corsie e automobili **di quel gran premio**, pubblicate solo alla fine dell'intero GP, non a ogni batteria.
 
 ## 5. Archivio
@@ -89,7 +94,7 @@ Il ranking è un rating **Elo a coppie**.
 ## 6. Analisi
 
 - **Analisi corsie:** confronto delle corsie a partire dai risultati delle gare.
-- **Database giri:** ogni giro vero (non le simulazioni) è salvato con data e ora, tipo di gara, evento, batteria, circuito, senso di marcia, corsia, pilota, auto, classe, TR e magnete dell'auto in quel momento, numero e tempo del giro. Il file `Giri_tutti.csv` è nella cartella risultati, sotto *Database giri*. Nei giri registrati prima del 12 dicembre 2026 il magnete è vuoto.
+- **Database giri:** ogni giro vero (non le simulazioni) è salvato con data e ora, tipo di gara, evento, batteria, circuito, senso di marcia, corsia, pilota, auto, classe, TR e magnete dell'auto in quel momento, numero e tempo del giro. Il file `Giri_tutti.xlsx` è nella cartella risultati, sotto *Database giri*. Nei giri registrati prima del 12 dicembre 2026 il magnete è vuoto.
 - **Statistiche per corsia avanzate:** analizza i singoli giri registrati nel database dei giri. Le gare simulate e quelle precedenti all'introduzione del database non ci sono.
   - **Filtri:** circuito, senso di marcia, tipo di gara, data, giro minimo (parte dal valore delle Impostazioni, 14 s) e scarto incidente (predefinito 30%).
   - **Scarti:** prima i giri segnalati (partenza, anomalo, escluso, corretto), poi i giri sotto il minimo (falsi passaggi), poi i giri oltre il 30% sopra il migliore dello stesso pilota sulla stessa corsia (incidenti, contati a parte).

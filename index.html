@@ -1019,7 +1019,12 @@ Apri **Impostazioni** (in basso nel menu) e poi premi **Salva**.
 - **Termine gara.** *Bandiera a scacchi* (predefinito): arrivato il primo, gli altri completano solo il giro in corso. *Tutti i giri*: ogni pilota completa i giri previsti.
 - **Giro minimo (secondi).** Un passaggio che chiude un giro più corto di questo valore viene ignorato (falso segnale, altra auto, cambio corsia) e il suo tempo si somma al giro successivo. Predefinito 14 s. Con 0 il controllo è disattivato.
 - **Annunci vocali e effetti sonori.** Miglior giro della corsa e del torneo, metà gara, vincitore, fanfara a fine gara, rumore d'auto a ogni passaggio. Ognuno si attiva o disattiva, con il tasto *Prova*, e gli effetti hanno un loro volume.
-- **Cartella risultati.** Dove vengono salvati i PDF. Predefinita: `Documenti\Riallywood\Cartella risultati`.
+- **Cartella risultati.** Dove l'app salva tutti i suoi file. Predefinita: `Documenti\Riallywood\Cartella risultati`. Dentro ci sono sempre cinque sottocartelle:
+  - *Risultati GP*: PDF e dati JSON di tornei, gare a rotazione, playoff e GP;
+  - *Archivio gare*: una copia di ogni gara, i PDF delle gare singole e dello Storico;
+  - *Prove libere*: le sessioni di prove libere;
+  - *Database giri*: `Giri_tutti.xlsx`, `Record_auto.xlsx`, `Record_piloti.xlsx` (si aprono con Excel o LibreOffice Calc);
+  - *Classifica Mondiale*: l'Excel della classifica e le copie dopo ogni GP.
 
 ## 3. La Dashboard e i tipi di gara
 
@@ -1057,7 +1062,7 @@ Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a temp
 Classifica dei gran premi: contano i migliori 5 risultati.
 
 ### Simulazione
-Quasi ogni gara ha il tasto **Simula** (tempi casuali, per provare). **Le gare simulate non entrano nel database dei giri e non cambiano il ranking.**
+Quasi ogni gara ha il tasto **Simula** (tempi casuali, per provare). **Le gare e i tornei simulati non vengono salvati**: niente Storico, PDF, archivio, database giri, punti del Mondiale né ranking. Le gare di prova salvate con le versioni precedenti vengono tolte al primo avvio (una copia resta nella cartella dati, sottocartella `_eliminate`).
 
 ### Durante la gara
 Ogni corsia mostra l'**ultimo distacco dal leader**, misurato al suo ultimo passaggio. Cambia solo quando quella corsia taglia di nuovo il traguardo. Compare «N giri» solo se il pilota è davvero doppiato. Se una corsia era prima all'ultimo passaggio ed è stata superata, mostra «—» finché non ripassa.
@@ -1065,7 +1070,7 @@ Ogni corsia mostra l'**ultimo distacco dal leader**, misurato al suo ultimo pass
 ## 4. Classifiche, PDF e statistiche
 
 - **Classifiche** dopo ogni manche e finale: stessa schermata, per rotazione e playoff.
-- **PDF semplificati.** Torneo e rotazione: classifica, punti GP e tre tabelle pilota × corsia (migliore, posizione, media). Playoff: classifica e tabellone. Si salvano nella cartella risultati, insieme ai dati in formato JSON.
+- **PDF semplificati.** Torneo e rotazione: classifica, punti GP e tre tabelle pilota × corsia (migliore, posizione, media). Playoff: classifica e tabellone. Si salvano nella cartella risultati, sottocartella *Risultati GP*, insieme ai dati in formato JSON.
 - **Statistiche di fine gran premio:** risultati di piloti, corsie e automobili **di quel gran premio**, pubblicate solo alla fine dell'intero GP, non a ogni batteria.
 
 ## 5. Archivio
@@ -1087,7 +1092,7 @@ Il ranking è un rating **Elo a coppie**.
 ## 6. Analisi
 
 - **Analisi corsie:** confronto delle corsie a partire dai risultati delle gare.
-- **Database giri:** ogni giro vero (non le simulazioni) è salvato con data e ora, tipo di gara, evento, batteria, circuito, senso di marcia, corsia, pilota, auto, classe, TR e magnete dell'auto in quel momento, numero e tempo del giro. Il file `Giri_tutti.csv` è nella cartella risultati, sotto *Database giri*. Nei giri registrati prima del 12 dicembre 2026 il magnete è vuoto.
+- **Database giri:** ogni giro vero (non le simulazioni) è salvato con data e ora, tipo di gara, evento, batteria, circuito, senso di marcia, corsia, pilota, auto, classe, TR e magnete dell'auto in quel momento, numero e tempo del giro. Il file `Giri_tutti.xlsx` è nella cartella risultati, sotto *Database giri*. Nei giri registrati prima del 12 dicembre 2026 il magnete è vuoto.
 - **Statistiche per corsia avanzate:** analizza i singoli giri registrati nel database dei giri. Le gare simulate e quelle precedenti all'introduzione del database non ci sono.
   - **Filtri:** circuito, senso di marcia, tipo di gara, data, giro minimo (parte dal valore delle Impostazioni, 14 s) e scarto incidente (predefinito 30%).
   - **Scarti:** prima i giri segnalati (partenza, anomalo, escluso, corretto), poi i giri sotto il minimo (falsi passaggi), poi i giri oltre il 30% sopra il migliore dello stesso pilota sulla stessa corsia (incidenti, contati a parte).
@@ -1431,7 +1436,7 @@ tools/             script di supporto
             <input type="text" id="set-circuito" value="Riallywood47" style="width:200px">
           </div>
           <div class="settings-row">
-            <div class="settings-row-label"><strong>Database giri</strong><span>Ogni giro (gare, tornei, playoff, prove libere; non le simulazioni) viene salvato con pilota, corsia, auto (con TR e magnete del momento), data, senso di marcia e tempo. Il senso di marcia si sceglie all'inizio di ogni gara. File CSV nella cartella risultati → «Database giri»: Giri_tutti, Record_auto, Record_piloti</span></div>
+            <div class="settings-row-label"><strong>Database giri</strong><span>Ogni giro (gare, tornei, playoff, prove libere; non le simulazioni) viene salvato con pilota, corsia, auto (con TR e magnete del momento), data, senso di marcia e tempo. Il senso di marcia si sceglie all'inizio di ogni gara. File Excel (.xlsx, si aprono anche con LibreOffice) nella cartella risultati → «Database giri»: Giri_tutti, Record_auto, Record_piloti</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button class="btn btn-secondary" type="button" onclick="giriApriCartella()">📂 Apri cartella</button>
               <button class="btn btn-secondary" type="button" onclick="giriRicalcolaUI()" title="Ricostruisce i record di auto e piloti da tutti i giri salvati">↻ Ricalcola record</button>
@@ -3107,6 +3112,7 @@ function dialogoScelta(titolo, testo, bottoni) {
 const _slotChiave = t => 'torneo-salvato-' + (t && t.modalita === 'rotazione' ? 'rotazione' : 'torneo') + '-' + t.id;
 async function torneoSalvaSlot(t, silenzioso) {
   if (!t) return false;
+  if (haProve(t)) { toast('🧪 ' + (t.modalita === 'rotazione' ? 'Gara' : 'Torneo') + ' di prova (con batterie simulate): non si salva', 'error'); return !!silenzioso; }
   try {
     const copia = JSON.parse(JSON.stringify(t)); copia.salvatoIl = new Date().toISOString();
     if (window.electronAPI && window.electronAPI.saveData) await window.electronAPI.saveData(_slotChiave(t), copia);
@@ -3570,7 +3576,7 @@ function showPdfPreview(html, title) {
 async function outputPdf(html, filename, title, opts) {
   opts = opts || {};
   if (window.electronAPI && window.electronAPI.savePdf) {
-    const res = await window.electronAPI.savePdf(html, filename, opts.json || null);
+    const res = await window.electronAPI.savePdf(html, filename, opts.json || null, opts.cartella || 'Risultati GP');
     if (res && res.ok) {
       toast('📄 PDF salvato in ' + String(res.path).replace(/[\\/][^\\/]*$/, ''));
       if (opts.open && window.electronAPI.openPath) window.electronAPI.openPath(res.path);
@@ -3759,10 +3765,11 @@ const pdfNomeFile = (prefisso, nome, iso) => `Riallywood_${prefisso}${nome ? '_'
 // salvataggio silenzioso nella Cartella risultati (solo app desktop)
 async function salvaPdfAutomatico(html, filename, titolo, json) {
   if (!(window.electronAPI && window.electronAPI.savePdf)) return null;
-  try { return await outputPdf(html, filename, titolo, { open: false, json }); }
+  try { return await outputPdf(html, filename, titolo, { open: false, json, cartella: 'Archivio gare' }); }
   catch (e) { console.error(e); toast('Errore nel salvataggio del PDF: ' + e.message, 'error'); return null; }
 }
 function pdfGaraSingolaAuto(r) {
+  if (!r || r.simulata) return null;                                   // le gare di prova non si salvano
   const js = datasetGara({ tipoGara: 'singola', nome: null, data: r.data, tipo: r.tipo, valore: r.valore, simulata: r.simulata }, [{ batteria: 1, id: r.id, classifica: r.classifica }]);
   return salvaPdfAutomatico(buildGaraSingolaPdfHtml(r), pdfNomeFile('Gara', '', r.data), 'Gara singola', js);
 }
@@ -3789,7 +3796,7 @@ function showClassificaFinaleTorneo(torneo) {
   torneoSalva(torneo);
   mondSalvaSprint(torneo);
   // PDF automatico una sola volta per torneo
-  if (window.electronAPI && window.electronAPI.savePdf && !torneo._pdfPath && !torneo._pdfInCorso) {
+  if (window.electronAPI && window.electronAPI.savePdf && !torneo._pdfPath && !torneo._pdfInCorso && !haProve(torneo)) {
     torneo._pdfInCorso = true;
     generaPdfTorneo(torneo).finally(() => { torneo._pdfInCorso = false; });
   }
@@ -4080,7 +4087,8 @@ async function rotSalvaRecordTempo(torneo, bi, risultato, bat, x, G) {
             laps: r.laps.map((t, i) => ({ t, ts: x.t0 + (r.arr[i] || 0), partenza: i === 0 })) })) });
       } catch (e) { console.warn('database giri rotazione', e); }
     }
-    if (window.electronAPI) {
+    if (x.simula) { /* manche di prova: non si salva */ }
+    else if (window.electronAPI) {
       window.electronAPI.saveData(risultato.id, risultato).catch(e => toast('⚠ Errore nel salvataggio della manche: ' + (e && e.message || e), 'error'));
       if (window.electronAPI.saveArchivio) window.electronAPI.saveArchivio(risultato.id + '.json', { schema: 'riallywood-gara-archivio/1', ...risultato }).catch(() => {});
     } else { try { localStorage.setItem('riallywood-' + risultato.id, JSON.stringify(risultato)); } catch (e) {} }
@@ -4089,7 +4097,7 @@ async function rotSalvaRecordTempo(torneo, bi, risultato, bat, x, G) {
 }
 
 function showClassificaRotazione(torneo, finale, onClose) {
-  if (finale && !torneo.playoff && window.electronAPI && window.electronAPI.savePdf && !torneo._pdfPath && !torneo._pdfInCorso && Object.keys(torneo.risultati).length) {
+  if (finale && !torneo.playoff && window.electronAPI && window.electronAPI.savePdf && !torneo._pdfPath && !torneo._pdfInCorso && Object.keys(torneo.risultati).length && !haProve(torneo)) {
     torneo._pdfInCorso = true;
     generaPdfRotazione(torneo).catch(e => toast('Errore nel salvataggio del PDF: ' + e.message, 'error')).finally(() => { torneo._pdfInCorso = false; });
   }
@@ -4625,10 +4633,11 @@ function poFinalizza2(po) {
     return r; }).catch(e => { console.warn(e); return null; });
   poSalvaGP(po);
   try { if (window.electronAPI && window.electronAPI.saveData) window.electronAPI.saveData('playoff-attivo', null); else localStorage.removeItem('riallywood-playoff-attivo'); } catch (e) {}
-  if (window.electronAPI && window.electronAPI.savePdf && !po._pdfPath) poGeneraPdf(po);
+  if (window.electronAPI && window.electronAPI.savePdf && !po._pdfPath && !haProve(po)) poGeneraPdf(po);
   return pr;
 }
 async function poSalvaGP(po) {
+  if (haProve(po)) return;                                             // playoff di prova: non si salva
   try {
     const rec = poRecord(po), k = 'gp-' + po.id;
     if (window.electronAPI && window.electronAPI.saveData) await window.electronAPI.saveData(k, rec);
@@ -4976,6 +4985,7 @@ async function mondSalvaFase(n, fase, d) {
   n = parseInt(n, 10); if (!(n >= 1)) return null;
   const k = mKey(n); let r = await mDbLoad(k);
   if (r && r.legacy) { toast('GP' + n + ' è un dato importato dal file Excel: non lo sovrascrivo', 'error'); return null; }
+  if (d.simulata) { toast('🧪 Gara di prova: i punti non vanno nel Mondiale', 'error'); return null; }
   if (r && r.simulata && !d.simulata) r = null;                       // un GP reale sostituisce un test simulato
   if (r && !r.simulata && d.simulata) { toast('🧪 Simulazione: non salvata nel GP ' + n + ' (esiste già un GP reale)', 'error'); return null; }
   if (!r) r = { schema: 'riallywood-mgp/1', stagione: MOND_STAGIONE, n, nome: d.nome || ('GP' + n), data: d.data || new Date().toISOString(), sprint: null, playoff: null, nomi: {}, fonti: {}, sim: {} };
@@ -5346,7 +5356,7 @@ function mondXlsx(recs, top) {
 function mB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 async function mondSalvaXlsx(bytes, filename, aprire) {
   if (window.electronAPI && window.electronAPI.saveFile) {
-    const res = await window.electronAPI.saveFile(filename, mB64(bytes), '');   // direttamente nella cartella risultati, senza sottocartella
+    const res = await window.electronAPI.saveFile(filename, mB64(bytes), 'Classifica Mondiale');
     if (res && res.ok) { if (aprire && window.electronAPI.openPath) window.electronAPI.openPath(res.path); return res.path; }
     throw new Error((res && res.error) || 'salvataggio non riuscito');
   }
@@ -5686,7 +5696,7 @@ function _printGarePDF(list) {
     ${rows}
   </body></html>`;
 
-  outputPdf(html, `Riallywood_Storico_${new Date().toISOString().slice(0, 10)}_${Date.now() % 100000}.pdf`, 'Storico gare', { open: true })
+  outputPdf(html, `Riallywood_Storico_${new Date().toISOString().slice(0, 10)}_${Date.now() % 100000}.pdf`, 'Storico gare', { open: true, cartella: 'Archivio gare' })
     .catch(e => toast('Errore nella creazione del PDF: ' + e.message, 'error'));
 }
 
@@ -6994,8 +7004,9 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
           }) });
       } catch (e) { console.warn('database giri', e); }
     }
-    // Salva
-    if (window.electronAPI) {
+    // Salva (le gare di prova no)
+    if (simula) { /* simulazione: non si salva */ }
+    else if (window.electronAPI) {
       window.electronAPI.saveData(risultato.id, risultato).catch(e => { console.error('salvataggio gara', e); toast('⚠ Errore nel salvataggio della gara: ' + (e && e.message || e), 'error'); });
       // archivio storico visibile (un file per gara, mai sovrascritto): Documenti/Riallywood/Cartella risultati/Archivio gare
       if (window.electronAPI.saveArchivio) window.electronAPI.saveArchivio(risultato.id + '.json', { schema: 'riallywood-gara-archivio/1', ...risultato }).catch(() => {});
@@ -7604,7 +7615,7 @@ async function o24SalvaRecordBatteria(G, bat, T, t0) {
         const a = o24AutoLane(G, r.li), p = r.pilota;
         return { pos: i + 1, lane: r.laneId, laneLabel: LANES[r.li].label, laneName: o24LaneNome(r.li), squadra: r.squadra, squadraIdx: r.ti,
           pilota: { id: p.id, nome: p.Nome, cognome: p.Cognome, nick: p.Nickname, ...(isDefaultPilota(p) ? { default: true } : {}) },
-          auto: a ? { id: a.id, nome: a.Auto || a.Marca || '', categoria: a.Categoria || '', classe: a.Classe || '', tr: a.TR || '' } : null,
+          auto: a ? { id: a.id, nome: a.Auto || a.Marca || '', categoria: a.Categoria || '', classe: a.Classe || '', tr: a.TR || '', magnete: !!a.Magnet } : null,
           giri: r.giri, totalTime: r.arrFinale, ritardo: r.ritardo, bestLap: r.bestLap, avgLap: r.avg, laps: r.laps, distacco: r.gapMs, giriRitardo: r.giriRit, stimato: r.stimato,
           ...((r.corr && r.corr.length) ? { correzioni: r.corr.map(c => ({ tipo: c })) } : {}) };
       }),
@@ -7616,7 +7627,8 @@ async function o24SalvaRecordBatteria(G, bat, T, t0) {
             laps: r.laps.map((t, i) => ({ t, ts: t0 + (r.arr[i] || 0), partenza: i === 0 })) })) });
       } catch (e) { console.warn('database giri 24 ore', e); }
     }
-    if (window.electronAPI) {
+    if (bat.simulata) { /* batteria di prova: non si salva */ }
+    else if (window.electronAPI) {
       window.electronAPI.saveData(risultato.id, risultato).catch(e => toast('⚠ Errore nel salvataggio della batteria: ' + (e && e.message || e), 'error'));
       if (window.electronAPI.saveArchivio) window.electronAPI.saveArchivio(risultato.id + '.json', { schema: 'riallywood-gara-archivio/1', ...risultato }).catch(() => {});
     } else { try { localStorage.setItem('riallywood-' + risultato.id, JSON.stringify(risultato)); } catch (e) {} }
@@ -7639,7 +7651,7 @@ function o24StoricoEvento(lista) {
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  DATABASE GIRI — un record per ogni giro (gare, tornei, rotazioni, playoff, prove libere). Le simulazioni non si registrano.
-//  Locale: un file per sessione («giri-…») + record di auto e piloti («recordgiri») + CSV nella Cartella risultati/Database giri.
+//  Locale: un file per sessione («giri-…») + record di auto e piloti («recordgiri») + file Excel (.xlsx) nella Cartella risultati/Database giri.
 //  Un giro conta per i record solo se è «valido»: non è la partenza, non è anomalo/escluso/corretto a mano e non è di pilota/auto di default.
 // ═══════════════════════════════════════════════════════════════════════════
 const GIRI_CIRCUITO_DEF = 'Riallywood47';
@@ -7896,29 +7908,72 @@ const _csvCella = v => { v = (v == null ? '' : String(v)); return /[;"\n\r]/.tes
 const _csvRiga = a => a.map(_csvCella).join(';');
 const _csvSec = ms => (ms / 1000).toFixed(3).replace('.', ',');
 let _giriCsvCoda = Promise.resolve();
-function giriEsportaCsv() {                                      // riscrive i 3 CSV; le richieste si accodano
+// foglio Excel semplice (una tabella con intestazione in grassetto), si apre anche con LibreOffice Calc
+function mXlsxTab(foglio, intest, righe, larghezze) {
+  const cell = (r, c, v, s) => (v == null || v === '') ? '' : (typeof v === 'number' && isFinite(v))
+    ? `<c r="${mCol(c)}${r}"${s ? ` s="${s}"` : ''}><v>${v}</v></c>`
+    : `<c r="${mCol(c)}${r}" t="inlineStr"${s ? ` s="${s}"` : ''}><is><t xml:space="preserve">${mXe(v)}</t></is></c>`;
+  const rows = [intest, ...righe].map((r, i) => `<row r="${i + 1}">${r.map((v, c) => cell(i + 1, c, v, i === 0 ? 1 : (typeof v === 'number' && !Number.isInteger(v) ? 2 : 0))).join('')}</row>`).join('');
+  const cols = `<cols>${intest.map((_, c) => `<col min="${c + 1}" max="${c + 1}" width="${(larghezze && larghezze[c]) || 14}" customWidth="1"/>`).join('')}</cols>`;
+  const ns = 'http://schemas.openxmlformats.org/', nome = String(foglio).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31);
+  const sh = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${ns}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${rows}</sheetData><autoFilter ref="A1:${mCol(intest.length - 1)}${righe.length + 1}"/></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return mZip([
+    { name: '[Content_Types].xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+    { name: '_rels/.rels', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name: 'xl/workbook.xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets><sheet name="${mXe(nome)}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${mXe(nome.replace(/'/g, "''"))}'!$A$1:$${mCol(intest.length - 1)}$${righe.length + 1}</definedName></definedNames></workbook>` },
+    { name: 'xl/_rels/workbook.xml.rels', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name: 'xl/styles.xml', text: styles }, { name: 'xl/worksheets/sheet1.xml', text: sh }]);
+}
+const _xlsData = iso => { const d = new Date(iso); if (!isFinite(d)) return iso || ''; const z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
+const _xlsSec = ms => Math.round(ms) / 1000;
+function giriEsportaCsv() {                                      // riscrive i 3 file Excel del database giri; le richieste si accodano
   _giriCsvCoda = _giriCsvCoda.then(async () => {
     if (!(window.electronAPI && window.electronAPI.saveFile)) return;
-    const b64 = t => btoa(unescape(encodeURIComponent('﻿' + t)));
-    const salva = (nome, righe) => window.electronAPI.saveFile(nome, b64(righe.join('\r\n')), 'Database giri');
+    const salva = (nome, foglio, intest, righe, larg) => window.electronAPI.saveFile(nome, mB64(mXlsxTab(foglio, intest, righe, larg)), 'Database giri');
     const tutti = [];
     for (const k of await mDbKeys('giri-')) { const r = await mDbLoad(k); if (r && r.giri) tutti.push(...r.giri); }
     tutti.sort((a, b) => String(a.data).localeCompare(String(b.data)));
-    const H = ['data', 'modalita', 'evento', 'batteria', 'circuito', 'senso_marcia', 'corsia', 'pilota', 'auto', 'classe', 'TR', 'stint', 'giro', 'tempo_s', 'tempo_ms', 'partenza', 'anomalo', 'escluso', 'corretto', 'valido_per_record', 'sessione', 'magnete'];
-    await salva('Giri_tutti.csv', [_csvRiga(H), ...tutti.map(g => _csvRiga([g.data, g.modalita, g.evento, g.batteria, g.circuito, g.sensoMarcia, g.corsiaNome || g.corsia, g.pilota, g.auto, g.classe, g.tr, g.stint, g.giro, _csvSec(g.tempoMs), g.tempoMs, g.partenza ? 'sì' : '', g.anomalo ? 'sì' : '', g.escluso ? 'sì' : '', g.corretto ? 'sì' : '', g.validoRecord ? 'sì' : '', g.sessione, g.magnete === true ? 'sì' : (g.magnete === false ? 'no' : '')]))]);
+    const si = b => b ? 'sì' : '';
+    const H = ['data', 'modalita', 'evento', 'batteria', 'circuito', 'senso_marcia', 'corsia', 'pilota', 'auto', 'classe', 'TR', 'magnete', 'stint', 'giro', 'tempo_s', 'tempo_ms', 'partenza', 'anomalo', 'escluso', 'corretto', 'valido_per_record', 'sessione'];
+    await salva('Giri_tutti.xlsx', 'Giri', H, tutti.map(g => [_xlsData(g.data), g.modalita, g.evento, g.batteria, g.circuito, g.sensoMarcia, g.corsiaNome || g.corsia, g.pilota, g.auto, g.classe, g.tr,
+      g.magnete === true ? 'sì' : (g.magnete === false ? 'no' : ''), g.stint, g.giro, _xlsSec(g.tempoMs), g.tempoMs, si(g.partenza), si(g.anomalo), si(g.escluso), si(g.corretto), si(g.validoRecord), g.sessione]),
+      [19, 13, 22, 9, 13, 12, 10, 22, 28, 22, 8, 9, 6, 6, 9, 9, 9, 9, 9, 9, 10, 26]);
     const R = (await mDbLoad('recordgiri')) || { auto: {}, piloti: {} };
     const HR = ['circuito_senso', 'ambito', 'tempo_s', 'tempo_ms', 'pilota', 'auto', 'corsia', 'data', 'modalita', 'evento'];
-    const righeRec = (map, chiave) => { const out = [];
+    const righeRec = map => { const out = [];
       Object.entries(map || {}).forEach(([id, e]) => Object.entries(e.per || {}).forEach(([ck, p]) => {
-        const riga = (ambito, x) => out.push([e.nome, ck, ambito, _csvSec(x.tempoMs), x.tempoMs, x.pilota, x.auto, x.corsiaNome || x.corsia, x.data, x.modalita, x.evento]);
+        const riga = (ambito, x) => out.push([e.nome, ck, ambito, _xlsSec(x.tempoMs), x.tempoMs, x.pilota, x.auto, x.corsiaNome || x.corsia, _xlsData(x.data), x.modalita, x.evento]);
         if (p.assoluto) riga('assoluto', p.assoluto);
         Object.values(p.corsie || {}).forEach(x => riga('corsia ' + (x.corsiaNome || x.corsia), x));
       }));
       return out.sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'it') || String(a[1]).localeCompare(String(b[1])) || (a[2] === 'assoluto' ? -1 : 1)); };
-    await salva('Record_auto.csv', [_csvRiga(['auto', ...HR]), ...righeRec(R.auto).map(_csvRiga)]);
-    await salva('Record_piloti.csv', [_csvRiga(['pilota', ...HR]), ...righeRec(R.piloti).map(_csvRiga)]);
-  }).catch(e => console.warn('CSV database giri', e));
+    const LR = [28, 22, 14, 9, 9, 22, 28, 10, 19, 13, 22];
+    await salva('Record_auto.xlsx', 'Record auto', ['auto', ...HR], righeRec(R.auto), LR);
+    await salva('Record_piloti.xlsx', 'Record piloti', ['pilota', ...HR], righeRec(R.piloti), LR);
+  }).catch(e => console.warn('Excel database giri', e));
   return _giriCsvCoda;
+}
+// ── gare/tornei di prova: contengono risultati simulati (e nessuno vero) → non si salvano
+function haProve(o) { try { return JSON.stringify(o || {}).includes('"simulata":true'); } catch (e) { return false; } }
+function soloProve(o) { try { const s = JSON.stringify(o || {}); return s.includes('"simulata":true') && !s.includes('"simulata":false'); } catch (e) { return false; } }
+// Pulizia una tantum: le gare e i tornei di prova già salvati vanno in data/_eliminate (recuperabili). Le sessioni attive non si toccano.
+async function pulisciProveSalvate() {
+  if (await mDbLoad('pulizia-prove-v1')) return 0;
+  let n = 0;
+  for (const k of await mDbKeys('')) {
+    if (!/^(gara-|torneo-salvato-|playoff-salvato-|gp-|mgp-|prove-libere-)/.test(k)) continue;
+    const r = await mDbLoad(k); if (!r) continue;
+    const prova = /^(gara-|mgp-|prove-libere-)/.test(k) ? r.simulata === true : soloProve(r);
+    if (!prova) continue;
+    try {
+      if (window.electronAPI && window.electronAPI.trashData) { const x = await window.electronAPI.trashData(k); if (x && x.ok) n++; }
+      else if (!window.electronAPI) { localStorage.removeItem('riallywood-' + k); n++; }
+    } catch (e) { console.warn('pulizia', k, e); }
+  }
+  await mDbSave('pulizia-prove-v1', { il: new Date().toISOString(), eliminati: n });
+  if (n) toast('🧹 Eliminate ' + n + ' gare/tornei di prova salvati in precedenza (copia in «_eliminate»)');
+  return n;
 }
 async function giriApriCartella() {
   try { const d = await window.electronAPI.resultsDir(); await window.electronAPI.openPath(d + '\\Database giri'); } catch (e) { toast('Cartella non disponibile (solo app desktop)', 'error'); }
@@ -8237,7 +8292,8 @@ function showProveLibere(setup, simula, sensoScelto) {
     const rec = { schema: 'riallywood-prove-libere/1', tipo: 'prove-libere', id: 'prove-libere-' + quando.toISOString().replace(/[:T]/g, '-').slice(0, 19),
       data: quando.toISOString(), durataMs: S.t0 ? adesso - S.t0 : 0, simulata: !!simula, sogliaPct: pct, giroMinimoMs: minMs, circuito: circ, sensoMarcia: senso, stint };
     let salvato = false, percorso = '';
-    if (stint.length) {
+    if (stint.length && simula) { salvato = true; percorso = ''; }      // prove di simulazione: non si salvano
+    else if (stint.length) {
       mDbSave(rec.id, rec);
       if (!simula) {                                                     // database giri (le simulazioni no)
         const righeDb = []; let nSt = {};
@@ -9246,6 +9302,11 @@ async function init() {
   } else {
     loadDemoData();
   }
+
+  // Cartella risultati con le sue sottocartelle; via le gare di prova salvate in passato
+  try { if (window.electronAPI && window.electronAPI.prepareResultsDir) await window.electronAPI.prepareResultsDir(); } catch (e) {}
+  try { await pulisciProveSalvate(); } catch (e) { console.warn('pulizia prove', e); }
+  try { giriEsportaCsv(); } catch (e) {}                               // ricrea subito i file Excel del database giri
 
   // Stat gare locali
   await aggiornaStatDashboard();

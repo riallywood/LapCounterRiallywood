@@ -16,7 +16,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
 
   // PDF
-  savePdf: (html, filename, json) => ipcRenderer.invoke('pdf:save', { html, filename, json }),
+  savePdf: (html, filename, json, subdir) => ipcRenderer.invoke('pdf:save', { html, filename, json, subdir }),
+  prepareResultsDir: () => ipcRenderer.invoke('results:prepare'),
+  trashData: (filename) => ipcRenderer.invoke('data:trash', filename),
   saveFile: (filename, base64, subdir) => ipcRenderer.invoke('file:save', { filename, base64, subdir }),
   openPath: (p) => ipcRenderer.invoke('shell:openPath', p),
   resultsDir: () => ipcRenderer.invoke('results:dir'),

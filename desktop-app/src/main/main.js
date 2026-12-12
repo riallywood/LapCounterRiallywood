@@ -158,14 +158,31 @@ ipcMain.handle('file:save', (_, { filename, base64, subdir }) => {
 });
 
 // ── PDF: renderizza HTML in una finestra nascosta e salva nella Cartella risultati
-ipcMain.handle('pdf:save', async (_, { html, filename, json }) => {
+// Sottocartelle fisse della Cartella risultati
+const SOTTOCARTELLE = ['Risultati GP', 'Archivio gare', 'Prove libere', 'Database giri', 'Classifica Mondiale'];
+ipcMain.handle('results:prepare', () => {
+  try { const d = cartellaRisultati(); SOTTOCARTELLE.forEach(s => fs.mkdirSync(path.join(d, s), { recursive: true })); return { ok: true, path: d }; }
+  catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+// Sposta un file di dati (gara/torneo di prova) in data/_eliminate: non si perde, ma l'app non lo vede più
+ipcMain.handle('data:trash', (_, filename) => {
+  try {
+    const base = path.basename(String(filename || '')); if (!base) return { ok: false };
+    const dest = path.join(dataPath, '_eliminate'); fs.mkdirSync(dest, { recursive: true });
+    let n = 0; for (const f of [base, base + '.json']) { const s = path.join(dataPath, f); if (fs.existsSync(s)) { fs.renameSync(s, path.join(dest, f)); n++; } }
+    return { ok: n > 0 };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+
+ipcMain.handle('pdf:save', async (_, { html, filename, json, subdir }) => {
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
   try {
     await win.loadURL('data:text/html;charset=utf-8;base64,' + Buffer.from(html, 'utf8').toString('base64'));
     const pdf = await win.webContents.printToPDF({
       pageSize: 'A4', printBackground: true, margins: { marginType: 'default' }
     });
-    const dir = cartellaRisultati();
+    const sub = SOTTOCARTELLE.includes(subdir) ? subdir : 'Risultati GP';      // i PDF vanno sempre in una sottocartella
+    const dir = path.join(cartellaRisultati(), sub);
     fs.mkdirSync(dir, { recursive: true });
     const safe = String(filename || 'torneo.pdf').replace(/[^\w\-. ]+/g, '_');
     const file = path.join(dir, safe);
