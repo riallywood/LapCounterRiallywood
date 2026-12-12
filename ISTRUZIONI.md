@@ -63,6 +63,8 @@ Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a temp
 ### Mondiale
 Classifica dei gran premi: contano i migliori 5 risultati.
 
+**Importa Excel** (riquadro *Gran Premi*): scegli un file .xlsx (anche salvato con LibreOffice Calc) con una riga per pilota, una colonna **Pilota** e le colonne **GP1, GP2, …** con i punti totali di ogni GP. Va bene anche il file creato da *Esporta Excel* (cartella *Classifica Mondiale*). Cella vuota vuol dire GP non disputato; le righe "Totale" e le altre colonne si ignorano. Dopo il controllo degli abbinamenti dei nomi, **fa fede l'Excel**: tutti i GP dell'app vengono sostituiti e quelli che nel file non ci sono vengono cancellati. Resta solo il totale di ogni GP, senza la divisione Sprint/Playoff. Se poi giochi una gara valida per un GP importato, l'app chiede se sostituirne i punti.
+
 ### Simulazione
 Quasi ogni gara ha il tasto **Simula** (tempi casuali, per provare). **Le gare e i tornei simulati non vengono salvati**: niente Storico, PDF, archivio, database giri, punti del Mondiale né ranking. Le gare di prova salvate con le versioni precedenti vengono tolte al primo avvio (una copia resta nella cartella dati, sottocartella `_eliminate`).
 

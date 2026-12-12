@@ -1061,6 +1061,8 @@ Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a temp
 ### Mondiale
 Classifica dei gran premi: contano i migliori 5 risultati.
 
+**Importa Excel** (riquadro *Gran Premi*): scegli un file .xlsx (anche salvato con LibreOffice Calc) con una riga per pilota, una colonna **Pilota** e le colonne **GP1, GP2, …** con i punti totali di ogni GP. Va bene anche il file creato da *Esporta Excel* (cartella *Classifica Mondiale*). Cella vuota vuol dire GP non disputato; le righe "Totale" e le altre colonne si ignorano. Dopo il controllo degli abbinamenti dei nomi, **fa fede l'Excel**: tutti i GP dell'app vengono sostituiti e quelli che nel file non ci sono vengono cancellati. Resta solo il totale di ogni GP, senza la divisione Sprint/Playoff. Se poi giochi una gara valida per un GP importato, l'app chiede se sostituirne i punti.
+
 ### Simulazione
 Quasi ogni gara ha il tasto **Simula** (tempi casuali, per provare). **Le gare e i tornei simulati non vengono salvati**: niente Storico, PDF, archivio, database giri, punti del Mondiale né ranking. Le gare di prova salvate con le versioni precedenti vengono tolte al primo avvio (una copia resta nella cartella dati, sottocartella `_eliminate`).
 
@@ -4983,7 +4985,14 @@ async function mondChiediEsclusiPo(po) {
 async function mondSalvaFase(n, fase, d) {
   n = parseInt(n, 10); if (!(n >= 1)) return null;
   const k = mKey(n); let r = await mDbLoad(k);
-  if (r && r.legacy) { toast('GP' + n + ' è un dato importato dal file Excel: non lo sovrascrivo', 'error'); return null; }
+  if (r && r.legacy && !r.importato) { toast('GP' + n + ' è un dato importato dal file Excel: non lo sovrascrivo', 'error'); return null; }
+  if (r && r.legacy && r.importato) {                                    // GP preso con «Importa Excel»: si può sostituire, ma solo con una gara vera e dopo conferma
+    if (d.simulata) { toast('🧪 Simulazione: non salvata nel GP ' + n + ' (importato dall\'Excel)', 'error'); return null; }
+    const v = await dialogoScelta('GP ' + n + ' importato dall\'Excel', 'Il GP ' + n + ' ha i punti presi dal file Excel. Sostituirli con i punti di questa gara?',
+      [{ label: '↻ Sostituisci', cls: 'btn-primary', valore: 'si' }, { label: 'Annulla (non conta per il Mondiale)', valore: 'no' }]);
+    if (v !== 'si') return null;
+    r = { schema: 'riallywood-mgp/1', stagione: MOND_STAGIONE, n, nome: (r.nome && !/^GP\d+$/.test(r.nome)) ? r.nome : (d.nome || ('GP' + n)), data: d.data || r.data || new Date().toISOString(), sprint: null, playoff: null, nomi: {}, fonti: {}, sim: {} };
+  }
   if (d.simulata) { toast('🧪 Gara di prova: i punti non vanno nel Mondiale', 'error'); return null; }
   if (r && r.simulata && !d.simulata) r = null;                       // un GP reale sostituisce un test simulato
   if (r && !r.simulata && d.simulata) { toast('🧪 Simulazione: non salvata nel GP ' + n + ' (esiste già un GP reale)', 'error'); return null; }
@@ -5101,7 +5110,7 @@ async function mondModaleInfo() {
   const r = await mDbLoad(mKey(n));
   if (!r) { el.textContent = 'Nuovo GP.'; return; }
   const s = r.sprint && Object.keys(r.sprint).length, p = r.playoff && Object.keys(r.playoff).length;
-  el.textContent = r.legacy ? '⚠ GP importato dal file Excel: non si può sovrascrivere.' : 'GP ' + n + ' esiste già (Sprint ' + (s ? '✓' : '—') + ', Playoff ' + (p ? '✓' : '—') + '): questa fase si aggiunge.';
+  el.textContent = (r.legacy && r.importato) ? '⚠ GP importato con «Importa Excel»: a fine gara ti chiederò se sostituirlo.' : r.legacy ? '⚠ GP importato dal file Excel: non si può sovrascrivere.' : 'GP ' + n + ' esiste già (Sprint ' + (s ? '✓' : '—') + ', Playoff ' + (p ? '✓' : '—') + '): questa fase si aggiunge.';
 }
 // finestra per impostare/cambiare la validità (rete di sicurezza a fine torneo / fine playoff)
 function mondChiedi(def) {
@@ -5183,6 +5192,7 @@ async function mondRender() {
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <h3 style="font-size:16px;font-weight:800;margin-right:auto">Gran Premi</h3>
         ${haLegacy ? '' : '<button class="btn btn-secondary btn-sm" onclick="mondImporta()">📥 Importa GP1–3 (Excel)</button>'}
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer" title="Sostituisce tutti i GP del Mondiale con quelli del file Excel (fa fede l'Excel)">📥 Importa Excel<input type="file" accept=".xlsx" style="display:none" onchange="mondImportaExcel(this.files[0]);this.value=''"></label>
         <button class="btn btn-secondary btn-sm" onclick="mondNuovoGP()">➕ GP manuale</button></div>
       <div style="display:grid;gap:8px">${gpList || '<span style="color:var(--text2);font-size:13px">Nessun GP registrato.</span>'}</div></div>`;
 }
@@ -5291,6 +5301,116 @@ async function mondImporta() {
       await mDbSave(mKey(g + 1), { schema: 'riallywood-mgp/1', stagione: MOND_STAGIONE, n: g + 1, nome: 'GP' + (g + 1), data: null, legacy: true, totali: tot, nomi, fonti: {}, sim: {}, simulata: false });
     }
     ov.remove(); toast('📥 Importati GP1–3 (' + MOND_LEGACY.length + ' piloti)'); mondRender();
+  };
+}
+
+// ── «Importa Excel»: sostituisce TUTTI i GP del Mondiale con quelli del file (fa fede l'Excel).
+//    Formato atteso: una riga per pilota, colonna «Pilota» (o «Nome») e colonne «GP1», «GP2», … (come l'Excel esportato dall'app).
+//    Cella vuota = GP non disputato; numero = punti totali del GP. Le altre colonne (Totale, Media, …) si ignorano.
+async function mXlsxFogli(buf) {                                     // lettore .xlsx minimo, senza librerie esterne → [{ nome, righe: [[valori]] }]
+  const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), dec = new TextDecoder();
+  let eo = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eo = i; break; }
+  if (eo < 0) throw new Error('il file non è un Excel .xlsx');
+  const nf = dv.getUint16(eo + 10, true), files = {}; let p = dv.getUint32(eo + 16, true);
+  for (let k = 0; k < nf && dv.getUint32(p, true) === 0x02014b50; k++) {
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    files[dec.decode(u8.subarray(p + 46, p + 46 + nl))] = { met: dv.getUint16(p + 10, true), csz: dv.getUint32(p + 20, true), lo: dv.getUint32(p + 42, true) };
+    p += 46 + nl + el + cl;
+  }
+  const leggi = async nome => {
+    const f = files[nome]; if (!f) return null;
+    const st = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true), d = u8.subarray(st, st + f.csz);
+    if (f.met === 0) return dec.decode(d);
+    if (f.met !== 8) throw new Error('compressione del file non supportata');
+    return dec.decode(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  };
+  const X = t => new DOMParser().parseFromString(t, 'application/xml'), tag = (n, t) => [...n.getElementsByTagNameNS('*', t)];
+  const ss = []; { const t = await leggi('xl/sharedStrings.xml'); if (t) tag(X(t), 'si').forEach(si => ss.push(tag(si, 't').map(x => x.textContent).join(''))); }
+  let fogli = [];
+  try {
+    const wb = X(await leggi('xl/workbook.xml')), rel = X(await leggi('xl/_rels/workbook.xml.rels'));
+    fogli = tag(wb, 'sheet').map(s => {
+      const rid = s.getAttribute('r:id') || [...s.attributes].find(a => a.localName === 'id' && a.prefix)?.value;
+      const r = tag(rel, 'Relationship').find(x => x.getAttribute('Id') === rid), t = r ? r.getAttribute('Target') : '';
+      return { nome: s.getAttribute('name') || '', path: t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '') };
+    });
+  } catch (e) {}
+  if (!fogli.length) fogli = Object.keys(files).filter(f => /^xl\/worksheets\/sheet\d+\.xml$/.test(f)).sort().map(f => ({ nome: f, path: f }));
+  const colIdx = ref => { const m = /^([A-Z]+)/.exec(ref || ''); if (!m) return -1; let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const out = [];
+  for (const f of fogli) {
+    const t = await leggi(f.path); if (!t) continue;
+    const righe = [];
+    tag(X(t), 'row').forEach(row => {
+      const r = []; let auto = 0;
+      tag(row, 'c').forEach(c => {
+        const ci = c.getAttribute('r') ? colIdx(c.getAttribute('r')) : auto; auto = ci + 1;
+        const ty = c.getAttribute('t'), v = tag(c, 'v')[0];
+        let val = null;
+        if (ty === 'inlineStr') val = tag(c, 't').map(x => x.textContent).join('');
+        else if (ty === 's') val = v ? (ss[+v.textContent] ?? '') : '';
+        else if (ty === 'str' || ty === 'e') val = v ? v.textContent : '';
+        else if (ty === 'b') val = v ? v.textContent === '1' : null;
+        else if (v) val = +v.textContent;
+        r[ci] = val;
+      });
+      righe.push(r);
+    });
+    out.push({ nome: f.nome, righe });
+  }
+  return out;
+}
+// cerca la tabella del Mondiale: la prima riga (tra le prime 15 di un foglio) con «Pilota» e almeno una colonna «GPn»
+function mondExcelTabella(fogli) {
+  const num = v => { if (v == null || v === '' || typeof v === 'boolean') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).trim().replace(',', '.')); return isFinite(n) ? n : null; };
+  for (const f of fogli) for (let h = 0; h < Math.min(15, f.righe.length); h++) {
+    const hd = f.righe[h] || [], cNome = hd.findIndex(x => /^\s*(pilota|piloti|nome|nome pilota)\s*$/i.test(String(x == null ? '' : x)));
+    const gp = []; hd.forEach((x, i) => { const m = /^\s*gp\s*0*(\d{1,2})\s*$/i.exec(String(x == null ? '' : x)); if (m && +m[1] >= 1) gp.push({ i, n: +m[1] }); });
+    if (cNome < 0 || !gp.length) continue;
+    const piloti = [];
+    f.righe.slice(h + 1).forEach(r => {
+      const nome = String((r || [])[cNome] == null ? '' : r[cNome]).trim();
+      if (!nome || /^(totale|totali|media)$/i.test(nome)) return;
+      const v = {}; gp.forEach(g => { const x = num(r[g.i]); if (x != null) v[g.n] = x; });
+      if (Object.keys(v).length) piloti.push({ nome, v });
+    });
+    const nGp = [...new Set(gp.map(g => g.n))].filter(n => piloti.some(p => p.v[n] != null)).sort((a, b) => a - b);
+    return { foglio: f.nome, piloti, gps: nGp };
+  }
+  return null;
+}
+async function mondImportaExcel(file) {
+  if (!file) return;
+  let tab;
+  try { tab = mondExcelTabella(await mXlsxFogli(await file.arrayBuffer())); }
+  catch (e) { toast('File non leggibile: ' + (e && e.message || e), 'error'); return; }
+  if (!tab || !tab.piloti.length || !tab.gps.length) { toast('Nel file non trovo la tabella del Mondiale: serve una colonna «Pilota» e colonne «GP1», «GP2»…', 'error'); return; }
+  const esc = _cpEsc, pil = STATE.piloti.filter(p => !isDefaultPilota(p)).sort((a, b) => mNomeP(a).localeCompare(mNomeP(b)));
+  const scelte = tab.piloti.map(p => mAbbina(p.nome));
+  const attuali = await mondCaricaGP(), via = attuali.filter(r => !tab.gps.includes(r.n));
+  const opz = sel => `<option value="">➕ nuovo (solo nome)</option>` + pil.map(p => `<option value="${esc(p.id)}" ${String(p.id) === sel ? 'selected' : ''}>${esc(mNomeP(p))}</option>`).join('');
+  const ov = poOverlay('overlay-mond-xls', `
+    <h3 style="margin:0 0 6px">📥 Importa Excel: fa fede il file</h3>
+    <p style="font-size:12px;color:var(--text2);margin:0 0 6px">File «${esc(file.name)}», foglio «${esc(tab.foglio)}»: ${tab.piloti.length} piloti, GP ${tab.gps.join(', ')}. Controlla l'abbinamento tra i nomi del file e i piloti dell'anagrafica.</p>
+    <p style="font-size:12px;color:#ffb74d;margin:0 0 10px">⚠ Tutti i GP del Mondiale ${MOND_STAGIONE} nell'app vengono sostituiti da quelli del file (resta solo il totale di ogni GP, non la divisione Sprint/Playoff).${via.length ? ' Vengono <b>cancellati</b> anche i GP che nel file non ci sono: ' + via.map(r => 'GP' + r.n + (r.simulata ? ' (simulato)' : '')).join(', ') + '.' : ''}</p>
+    <div style="max-height:50vh;overflow:auto"><table class="md-table"><thead><tr><th class="l">Nome nel file</th>${tab.gps.map(n => `<th>GP${n}</th>`).join('')}<th class="l">Pilota dell'anagrafica</th></tr></thead><tbody>
+    ${tab.piloti.map((p, i) => `<tr><td class="l">${esc(p.nome)}</td>${tab.gps.map(n => `<td>${p.v[n] == null ? '' : p.v[n]}</td>`).join('')}<td class="l"><select class="form-input" data-i="${i}" style="min-width:200px">${opz(scelte[i])}</select></td></tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" id="mx-ok" style="flex:1;justify-content:center">📥 Sostituisci con l'Excel</button><button class="btn btn-secondary" id="mx-no" style="flex:1;justify-content:center">Annulla</button></div>`);
+  ov.querySelector('#mx-no').onclick = () => ov.remove();
+  ov.querySelector('#mx-ok').onclick = async () => {
+    const sel = [...ov.querySelectorAll('select')].map(s => s.value), usati = sel.filter(Boolean);
+    if (new Set(usati).size !== usati.length) { toast('Due nomi del file puntano allo stesso pilota: controlla gli abbinamenti', 'error'); return; }
+    const nomiFile = tab.piloti.map(p => mNorm(p.nome)); if (new Set(nomiFile).size !== nomiFile.length) { toast('Nel file lo stesso nome compare due volte: correggi l\'Excel', 'error'); return; }
+    try {
+      for (const r of via) { if (window.electronAPI && window.electronAPI.saveData) await window.electronAPI.saveData(mKey(r.n), null); else localStorage.removeItem('riallywood-' + mKey(r.n)); }
+      for (const n of tab.gps) {
+        const prev = attuali.find(r => r.n === n), tot = {}, nomi = {};
+        tab.piloti.forEach((p, i) => { if (p.v[n] == null) return; const k = sel[i] || ('n:' + p.nome); const q = sel[i] ? pil.find(x => String(x.id) === sel[i]) : null; tot[k] = p.v[n]; nomi[k] = q ? mNomeP(q) : p.nome; });
+        await mDbSave(mKey(n), { schema: 'riallywood-mgp/1', stagione: MOND_STAGIONE, n, nome: (prev && prev.nome) || ('GP' + n), data: (prev && prev.data) || null,
+          legacy: true, importato: true, importatoDa: file.name, importatoIl: new Date().toISOString(), totali: tot, nomi, fonti: {}, sim: {}, simulata: false });
+      }
+    } catch (e) { toast('Importazione non completata: ' + (e && e.message || e), 'error'); return; }
+    ov.remove(); toast('📥 Mondiale sostituito con l\'Excel: ' + tab.gps.length + ' GP, ' + tab.piloti.length + ' piloti' + (via.length ? ', cancellati ' + via.length + ' GP' : '')); mondRender();
   };
 }
 
