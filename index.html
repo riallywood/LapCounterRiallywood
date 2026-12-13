@@ -953,7 +953,7 @@ tbody tr:last-child { border-bottom: none; }
     </style>
     <div class="page" id="page-playoff">
       <div class="page-header">
-        <div><h2>🏁 Playoff</h2><p>Tabellone a eliminazione · 6–12 piloti · ogni turno è una gara a rotazione</p></div>
+        <div><h2>🏁 Playoff</h2><p>Tabellone a eliminazione · 6–12 piloti · turni in gara secca o a rotazione</p></div>
         <button class="btn btn-primary" onclick="poNuovo()">+ Nuovo playoff</button>
       </div>
       <div class="page-body">
@@ -1648,7 +1648,7 @@ tools/             script di supporto
           </label>
         </div>
       </div>
-      <div class="form-group" style="margin:0;flex:0 0 150px">
+      <div class="form-group" id="mt-val-group" style="margin:0;flex:0 0 150px">
         <label class="form-label" id="mt-val-label">Giri per batteria</label>
         <input class="form-input" id="mt-val" type="number" value="10" min="1" max="60">
       </div>
@@ -2929,6 +2929,7 @@ function openModalNuovoTorneo(modo) {
   document.getElementById('mt-title').textContent = poM ? 'Nuovo Playoff' : (rot ? 'Nuova Gara a rotazione' : 'Nuovo Torneo');
   document.getElementById('mt-crea-btn').textContent = poM ? '🏁 Continua' : (rot ? '🔄 Crea gara' : '🏆 Crea Torneo');
   document.getElementById('mt-tipo-group').style.display = (rot || poM) ? 'none' : '';
+  document.getElementById('mt-val-group').style.display = poM ? 'none' : '';   // nel playoff giri o minuti si chiedono dopo, con la formula
   { const g = document.querySelector('input[name="mt-tipo"][value="giri"]'); if (g) g.checked = true;
     const mv = document.getElementById('mt-val');
     document.getElementById('mt-val-label').textContent = poM ? 'Durata di ogni manche, in minuti (tutto il playoff)' : (rot ? 'Durata di ogni manche, in minuti' : 'Giri per batteria');
@@ -4957,7 +4958,7 @@ async function poCreaDaMenu() {
   const piloti = [...document.querySelectorAll('#mt-piloti-check input:checked')].map(cb => STATE.piloti.find(p => p.id === cb.value)).filter(Boolean);
   if (piloti.length < PO_MIN || piloti.length > PO_MAX) { toast('Il playoff richiede da 6 a 12 piloti', 'error'); return; }
   const mond = undefined;                                          // il Mondiale si decide a fine gara
-  const f = await poChiediFormula(rotParseMin(document.getElementById('mt-val').value, 2.5)); if (!f) return;
+  const f = await poChiediFormula(2.5); if (!f) return;
   const senso = await chiediSenso('questo playoff', true); if (!senso) return;
   const po = poCrea({ nome, creato: dataScelta((document.getElementById('mt-data') || {}).value), valore: f.valore, tipo: f.tipo, formula: f.formula, sensoMarcia: senso,
     piloti, autoCorsia: LANES.map((_, i) => (document.getElementById('mt-auto-' + i) || {}).value || null), origine: 'menu' });
