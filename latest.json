@@ -1,9 +1,9 @@
 {
- "versione": "1.2.1",
- "note": "Playoff: i piloti ancora da assegnare (chi entra direttamente in un turno) si possono trascinare sulle corsie anche a playoff iniziato.",
- "file": "app-1.2.1.asar",
- "sha256": "346b838e5790b7dd81fad7552c35ddd0ffc7a4ddce6d342e015870b3e5594e2b",
- "dimensione": 6643347,
+ "versione": "1.2.2",
+ "note": "Playoff: i piloti da assegnare si trascinano anche a playoff iniziato; nella scelta piloti non c'è più la durata della manche (giri o minuti si scelgono con la formula).",
+ "file": "app-1.2.2.asar",
+ "sha256": "61d31ff03056d678c09565961a812257f656254a4b9f642295d7455dfff5c702",
+ "dimensione": 6643451,
  "electron": "28.3.3",
  "data": "2026-12-13"
 }
