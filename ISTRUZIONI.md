@@ -52,7 +52,11 @@ Più batterie, con rotazione di corsie e punteggio per posizione. A fine gara co
 - **Classifica dopo ogni manche:** posizione (1-4), nome con il ranking globale tra parentesi, distacco dal primo in secondi. Sotto: i riquadri delle manche già giocate e il miglior giro assoluto.
 
 ### Playoff
-Tabellone a eliminazione per 6-12 piloti, con turni a tempo. I playoff creati in versioni precedenti (a giri) si aprono e continuano a funzionare.
+Tabellone a eliminazione per 6-12 piloti (1° turno, 2° turno, semifinale, finale). Alla creazione, dal menu o dopo un torneo, si sceglie la **formula**, valida per tutti i turni:
+- **Gara secca** (a giri, 10 proposti): ogni turno è una sola gara a 4 e passano i primi all'arrivo. Quando un turno finisce, i qualificati compaiono in giallo nel turno successivo («Qualificati: trascinali su una corsia libera»): trascina ognuno su una corsia libera (o clic sul pilota e poi sulla corsia). Puoi anche scambiare le corsie trascinando un pilota sull'altro. Il turno si avvia solo con le 4 corsie assegnate.
+- **A rotazione** (4 manche a tempo): ognuno corre su tutte le corsie, partenze scaglionate; i qualificati vanno da soli nei posti del turno successivo.
+
+A fine turno si torna al tabellone con **▶ Al tabellone** e il turno dopo si avvia con **▶ Avvia**. I playoff creati in versioni precedenti si aprono come «a rotazione».
 
 ### 24 Ore
 Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a tempo della gara a rotazione.

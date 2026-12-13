@@ -1050,7 +1050,11 @@ Più batterie, con rotazione di corsie e punteggio per posizione. A fine gara co
 - **Classifica dopo ogni manche:** posizione (1-4), nome con il ranking globale tra parentesi, distacco dal primo in secondi. Sotto: i riquadri delle manche già giocate e il miglior giro assoluto.
 
 ### Playoff
-Tabellone a eliminazione per 6-12 piloti, con turni a tempo. I playoff creati in versioni precedenti (a giri) si aprono e continuano a funzionare.
+Tabellone a eliminazione per 6-12 piloti (1° turno, 2° turno, semifinale, finale). Alla creazione, dal menu o dopo un torneo, si sceglie la **formula**, valida per tutti i turni:
+- **Gara secca** (a giri, 10 proposti): ogni turno è una sola gara a 4 e passano i primi all'arrivo. Quando un turno finisce, i qualificati compaiono in giallo nel turno successivo («Qualificati: trascinali su una corsia libera»): trascina ognuno su una corsia libera (o clic sul pilota e poi sulla corsia). Puoi anche scambiare le corsie trascinando un pilota sull'altro. Il turno si avvia solo con le 4 corsie assegnate.
+- **A rotazione** (4 manche a tempo): ognuno corre su tutte le corsie, partenze scaglionate; i qualificati vanno da soli nei posti del turno successivo.
+
+A fine turno si torna al tabellone con **▶ Al tabellone** e il turno dopo si avvia con **▶ Avvia**. I playoff creati in versioni precedenti si aprono come «a rotazione».
 
 ### 24 Ore
 Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a tempo della gara a rotazione.
@@ -4379,19 +4383,23 @@ const PO_MIN = 6, PO_MAX = 12;
 const poPilota = (po, id) => po.piloti.find(p => p.id === id) || null;
 const poNome = (po, id) => { const p = poPilota(po, id); return p ? nomePilota(p) : '?'; };
 const poIniziato = po => po.turni.some(t => t.torneo);
-const poEditabile = (t, j) => !!t && t.attivo && !t.torneo && !t.concluso && j < t.diretti;
+const poSecca = po => !!po && po.formula === 'secca';                // gara secca: ogni turno è UNA gara a giri; corsie scelte a mano
+const poQual = (t, id) => !!(t && t.qual && t.qual.includes(id));       // pilota arrivato dal turno precedente
+const poNelTurno = t => [...t.slot.filter(Boolean), ...(t.attesa || [])];
+const poDirettiIn = t => poNelTurno(t).filter(id => !poQual(t, id)).length;
+const poEditabile = (t, j) => !!t && t.attivo && !t.torneo && !t.concluso && (poSecca(window._playoff) ? true : j < t.diretti);
 const poCorrente = po => po.turni.find(t => t.attivo && !t.concluso) || null;
-const poLibero = po => po.piloti.filter(p => !po.turni.some(t => t.slot.includes(p.id)));
+const poLibero = po => po.piloti.filter(p => !po.turni.some(t => t.slot.includes(p.id) || (t.attesa || []).includes(p.id)));
 
 function poCrea(o) {
   const n = o.piloti.length, d = PO_DIRETTI[n];
   if (!d) return null;
   const primo = d.findIndex(x => x > 0);
   const po = {
-    id: Date.now(), nome: o.nome, creato: o.creato || new Date().toISOString(), tipo: o.tipo || 'tempo', valore: o.valore || (o.tipo === 'giri' ? 4 : 2.5),
+    id: Date.now(), nome: o.nome, creato: o.creato || new Date().toISOString(), formula: o.formula === 'secca' ? 'secca' : 'rotazione', tipo: o.formula === 'secca' ? 'giri' : (o.tipo || 'tempo'), valore: o.valore || (o.formula === 'secca' ? 10 : o.tipo === 'giri' ? 4 : 2.5),
     piloti: o.piloti, autoCorsia: (o.autoCorsia || []).slice(), origine: o.origine || 'menu', torneoRef: o.torneoRef || null, sensoMarcia: o.sensoMarcia ? sensoNorm(o.sensoMarcia) : null,
     stato: 'assegnazione',
-    turni: PO_TURNI.map((t, i) => ({ k: t.k, nome: t.nome, attivo: i >= primo, diretti: d[i], slot: [null, null, null, null], torneo: null, ris: null, concluso: false }))
+    turni: PO_TURNI.map((t, i) => ({ k: t.k, nome: t.nome, attivo: i >= primo, diretti: d[i], slot: [null, null, null, null], attesa: [], qual: [], torneo: null, ris: null, concluso: false }))
   };
   if (o.ordine && o.ordine.length) poAssegnaDaOrdine(po, o.ordine);
   return po;
@@ -4422,8 +4430,37 @@ function poSvuota() {
 }
 
 // ── Spostamento piloti (drag & drop o clic-clic)
+function poSpostaSecca(po, da, a) {
+  const T = r => po.turni.find(t => t.k === r.k);
+  const pidDi = r => r.pool || r.att ? r.pid : T(r).slot[r.j];
+  const pid = pidDi(da); if (!pid) return false;
+  const togli = (t, id) => { t.slot = t.slot.map(x => x === id ? null : x); t.attesa = (t.attesa || []).filter(x => x !== id); };
+  if (a.pool) {                                                        // di nuovo tra i piloti da assegnare: solo chi entra direttamente
+    if (da.pool) return false; const t = T(da); if (poQual(t, pid) || !poEditabile(t, 0)) return false;
+    togli(t, pid); return true;
+  }
+  const ta = T(a); if (!poEditabile(ta, a.j || 0)) return false;
+  if (a.att) {                                                         // nella fila «in attesa di corsia» dello stesso turno
+    if (da.pool || da.k !== a.k) return false;
+    togli(ta, pid); ta.attesa.push(pid); return true;
+  }
+  const occ = ta.slot[a.j];
+  if (da.pool) {
+    if (occ && poQual(ta, occ)) { toast('Quel posto è di un pilota qualificato dal turno precedente', 'error'); return false; }
+    if (!occ && poDirettiIn(ta) >= ta.diretti) { toast('In «' + ta.nome + '» entrano direttamente solo ' + ta.diretti + ' piloti', 'error'); return false; }
+    ta.slot[a.j] = pid; return true;                                   // l'eventuale occupante torna tra i piloti da assegnare
+  }
+  const td = T(da);
+  if (td !== ta) {                                                     // tra turni diversi: solo piloti che entrano direttamente
+    if (da.att || poQual(td, pid) || (occ && poQual(ta, occ)) || !poEditabile(td, da.j)) return false;
+    ta.slot[a.j] = pid; td.slot[da.j] = occ || null; return true;
+  }
+  if (da.att) { ta.attesa = ta.attesa.filter(x => x !== pid); if (occ) ta.attesa.push(occ); ta.slot[a.j] = pid; return true; }
+  ta.slot[a.j] = pid; ta.slot[da.j] = occ || null; return true;      // scambio di corsia nello stesso turno
+}
 function poSposta(da, a) {
   const po = window._playoff; if (!po) return;
+  if (poSecca(po)) { if (poSpostaSecca(po, da, a)) { window._poSel = null; poSalvaAuto(); } poRender(); return; }
   const turno = r => po.turni.find(t => t.k === r.k);
   const ok = r => r.pool || poEditabile(turno(r), r.j);
   const get = r => r.pool ? r.pid : turno(r).slot[r.j];
@@ -4437,8 +4474,8 @@ function poSposta(da, a) {
 function poClick(ref) {
   const po = window._playoff; if (!po) return;
   const sel = window._poSel;
-  const pidDi = r => r.pool ? r.pid : po.turni.find(t => t.k === r.k).slot[r.j];
-  const ok = r => r.pool || poEditabile(po.turni.find(t => t.k === r.k), r.j);
+  const pidDi = r => (r.pool || r.att) ? r.pid : (r.j != null ? po.turni.find(t => t.k === r.k).slot[r.j] : null);
+  const ok = r => r.pool || poEditabile(po.turni.find(t => t.k === r.k), r.j || 0);
   if (!sel) { if (pidDi(ref) && ok(ref)) { window._poSel = ref; poRender(); } return; }
   window._poSel = null;
   if (JSON.stringify(sel) === JSON.stringify(ref)) { poRender(); return; }
@@ -4446,7 +4483,7 @@ function poClick(ref) {
 }
 function poBind(c) {
   if (c._poBound) return; c._poBound = true;
-  const refDi = el => { const x = el && el.closest ? el.closest('.po-ref') : null; return x ? { pool: x.dataset.pool === '1', pid: x.dataset.pid || undefined, k: x.dataset.k, j: x.dataset.j != null ? +x.dataset.j : undefined } : null; };
+  const refDi = el => { const x = el && el.closest ? el.closest('.po-ref') : null; return x ? { pool: x.dataset.pool === '1', att: x.dataset.att === '1', pid: x.dataset.pid || undefined, k: x.dataset.k, j: x.dataset.j != null ? +x.dataset.j : undefined } : null; };
   c.addEventListener('dragstart', e => { const x = e.target.closest ? e.target.closest('[draggable="true"]') : null; const r = refDi(x); if (!r) return; window._poDrag = r; try { e.dataTransfer.setData('text/plain', 'po'); e.dataTransfer.effectAllowed = 'move'; } catch (_) {} });
   c.addEventListener('dragover', e => { const t = e.target.closest ? e.target.closest('[data-drop="1"]') : null; if (t) { e.preventDefault(); t.classList.add('po-over'); } });
   c.addEventListener('dragleave', e => { const t = e.target.closest ? e.target.closest('[data-drop="1"]') : null; if (t) t.classList.remove('po-over'); });
@@ -4467,9 +4504,9 @@ function poSlotHtml(po, t, j) {
     corpo = `<span style="font-weight:700">${esc(poNome(po, pid))}</span>` +
       (r ? `<span class="po-res"><b>${r.pos}°</b> · ${r.best > 0 ? (r.best / 1000).toFixed(2) + ' s' : '—'}${passa ? ' · ✅ passa' : (fuori ? ' · ✖ fuori' : '')}</span>` : '');
   } else {
-    corpo = `<span style="color:var(--text2);font-style:italic;font-size:12px">${j >= t.diretti ? 'dal turno precedente' : 'trascina un pilota'}</span>`;
+    corpo = `<span style="color:var(--text2);font-style:italic;font-size:12px">${poSecca(po) ? (t.concluso || t.torneo ? '—' : esc(lane.label) + ' libera') : (j >= t.diretti ? 'dal turno precedente' : 'trascina un pilota')}</span>`;
   }
-  return `<div class="${cls}" style="border-left-color:${lane.color}" data-k="${t.k}" data-j="${j}"${ed && pid ? ' draggable="true"' : ''}${ed ? ' data-drop="1"' : ''} title="${esc(lane.label)}: corsia di partenza nella 1ª batteria">${corpo}</div>`;
+  return `<div class="${cls}" style="border-left-color:${lane.color}" data-k="${t.k}" data-j="${j}"${ed && pid ? ' draggable="true"' : ''}${ed ? ' data-drop="1"' : ''} title="${esc(lane.label)}: ${poSecca(po) ? 'corsia della gara' : 'corsia di partenza nella 1ª batteria'}">${corpo}</div>`;
 }
 function poRender() {
   const po = window._playoff, c = document.getElementById('playoff-content');
@@ -4478,7 +4515,7 @@ function poRender() {
   poBind(c);
   const esc = _cpEsc, conc = po.stato === 'concluso', iniz = poIniziato(po), corr = poCorrente(po);
   const libero = poLibero(po);
-  const pronto = !!corr && corr.slot.every(Boolean);
+  const pronto = !!corr && corr.slot.every(Boolean) && !(corr.attesa || []).length;
   const prev = (() => { let u = null; po.turni.forEach(t => { if (t.attivo && t.concluso) u = t; }); return u; })();
   const nextDi = u => po.turni[po.turni.indexOf(u) + 1];
   const puoRigiocare = !!prev && !conc && (() => { const n = nextDi(prev); return !n || (!n.concluso && !(n.torneo && torneoCompletate(n.torneo) > 0)); })();
@@ -4486,7 +4523,7 @@ function poRender() {
   const pool = conc ? '' : `
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
       <strong style="font-size:13px">Piloti da assegnare <span style="color:${libero.length ? '#ffd60a' : 'var(--green2)'}">(${libero.length})</span></strong>
-      <span style="font-size:11px;color:var(--text2)">Trascina un pilota in un posto libero (oppure clic sul pilota e poi sul posto). Il colore del posto è la corsia di partenza.</span>
+      <span style="font-size:11px;color:var(--text2)">Trascina un pilota in un posto libero (oppure clic sul pilota e poi sul posto). Il colore del posto è la corsia ${poSecca(po) ? 'della gara' : 'di partenza'}.</span>
       ${iniz ? '' : `<span style="flex:1"></span>
         <button class="btn btn-secondary btn-sm" onclick="poSorteggia()">🎲 Sorteggia</button>
         ${po.origine === 'torneo' ? '<button class="btn btn-secondary btn-sm" onclick="poDaClassifica()" title="Riassegna secondo la classifica del torneo">↺ Da classifica</button>' : ''}
@@ -4499,8 +4536,12 @@ function poRender() {
     }).join('') : '<span style="color:var(--text2);font-size:12px">Tutti i piloti sono assegnati ✓</span>'}</div>`;
   const colonne = po.turni.map((t, i) => {
     const stato = !t.attivo ? '' : t.concluso ? '<span class="badge badge-green">✓ fatto</span>' : (t.torneo ? '<span class="badge" style="background:#ffd60a33;color:#ffd60a">in corso</span>' : (corr === t ? '<span class="badge" style="background:var(--bg2);color:var(--text2)">prossimo</span>' : ''));
+    const att = (poSecca(po) && t.attivo && !t.torneo && !t.concluso && (t.attesa || []).length)
+      ? `<div class="po-ref" data-att="1" data-k="${t.k}" data-drop="1" style="border:2px dashed #ffd60a;border-radius:8px;padding:5px;margin-bottom:6px"><div style="font-size:11px;color:#ffd60a;margin-bottom:4px">Qualificati: trascinali su una corsia libera</div>${t.attesa.map(id => {
+          const sel = window._poSel && window._poSel.att && window._poSel.pid === id;
+          return `<div class="po-chip po-ref${sel ? ' po-sel' : ''}" data-att="1" data-k="${t.k}" data-pid="${esc(id)}" draggable="true" style="margin:2px">${esc(poNome(po, id))}</div>`; }).join('')}</div>` : '';
     const corpo = t.attivo
-      ? [0, 1, 2, 3].map(j => poSlotHtml(po, t, j)).join('')
+      ? att + [0, 1, 2, 3].map(j => poSlotHtml(po, t, j)).join('')
       : '<div style="color:var(--text2);font-size:12px;text-align:center;padding:14px 0">non previsto<br>con ' + po.piloti.length + ' piloti</div>';
     return (i ? '<div class="po-arrow">▶</div>' : '') + `<div class="po-col${t.attivo ? '' : ' po-off'}" data-turno="${t.k}"><div class="po-ct"><span>${esc(t.nome)}</span>${stato}</div>${corpo}</div>`;
   }).join('');
@@ -4511,7 +4552,7 @@ function poRender() {
        <button class="btn btn-secondary" onclick="poNuovo()">➕ Nuovo playoff</button>`
     : `${corr ? `<button class="btn btn-green" id="po-avvia" ${pronto ? '' : 'disabled'} onclick="poAvviaTurno()">▶ ${corr.torneo ? 'Riprendi' : 'Avvia'} ${esc(corr.nome)}</button>` : ''}
        ${puoRigiocare ? `<button class="btn btn-secondary" onclick="poRigioca()">↻ Rigioca ${esc(prev.nome)}</button>` : ''}
-       ${!pronto && corr ? `<span style="font-size:12px;color:var(--text2);align-self:center">Assegna tutti i piloti di «${esc(corr.nome)}» per avviarlo</span>` : ''}`;
+       ${!pronto && corr ? `<span style="font-size:12px;color:var(--text2);align-self:center">${(corr.attesa || []).length ? 'Trascina i qualificati sulle corsie libere di «' + esc(corr.nome) + '»' : 'Assegna tutti i piloti di «' + esc(corr.nome) + '» per avviarlo'}</span>` : ''}`;
   c.innerHTML = `
     <div class="card" style="padding:14px 16px">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:10px">
@@ -4522,11 +4563,11 @@ function poRender() {
             ${conc ? '' : `<button class="btn btn-secondary btn-sm" id="po-btn-salva" onclick="poSalvaSlot()">💾 Salva</button>
             <button class="btn btn-secondary btn-sm" id="po-btn-esci" onclick="poEsci()">✖ Esci</button>`}
           </div>
-          <p style="color:var(--text2);font-size:13px;margin-top:2px">${po.piloti.length} piloti · ${po.origine === 'torneo' ? 'dalla classifica del torneo' : 'creato dal menu'} · 📅 ${esc(dataTxt)}</p>
+          <p style="color:var(--text2);font-size:13px;margin-top:2px">${po.piloti.length} piloti · ${poSecca(po) ? '🏁 gara secca a giri' : '🔄 a rotazione'} · ${po.origine === 'torneo' ? 'dalla classifica del torneo' : 'creato dal menu'} · 📅 ${esc(dataTxt)}</p>
           <div style="margin-top:4px">${mondRigaHtml(po, 'po')}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;font-size:13px">
-          <label for="po-giri" style="color:var(--text2)">${po.tipo === 'tempo' ? 'Minuti per manche (tutto il playoff)' : 'Giri per manche (tutto il playoff)'}</label>
+          <label for="po-giri" style="color:var(--text2)">${po.tipo === 'tempo' ? 'Minuti per manche (tutto il playoff)' : poSecca(po) ? 'Giri per gara (tutto il playoff)' : 'Giri per manche (tutto il playoff)'}</label>
           <input class="form-input" id="po-giri" type="number" min="${po.tipo === 'tempo' ? 0.5 : 1}" max="${po.tipo === 'tempo' ? 30 : 60}" step="${po.tipo === 'tempo' ? 0.5 : 1}" value="${po.valore}" ${iniz || conc ? 'disabled' : ''} style="width:64px" onchange="poSetGiri(this.value)">
         </div>
       </div>
@@ -4537,13 +4578,18 @@ function poRender() {
 }
 function poSetGiri(v) {
   const po = window._playoff; if (!po || poIniziato(po)) return;
-  if (po.tipo === 'tempo') po.valore = rotParseMin(v, 2.5); else { const n = parseInt(v, 10); po.valore = (n >= 1 && n <= 60) ? n : 4; }
+  if (po.tipo === 'tempo') po.valore = rotParseMin(v, 2.5); else { const n = parseInt(v, 10); po.valore = (n >= 1 && n <= 60) ? n : (poSecca(po) ? 10 : 4); }
   poSalvaAuto();
 }
 
 // ── Avvio e conclusione dei turni
 function poCreaTorneoTurno(po, tu) {
   const piloti = tu.slot.map(id => poPilota(po, id));
+  if (poSecca(po)) return {
+    id: Date.now() + Math.floor(Math.random() * 1000), nome: po.nome + ' · ' + tu.nome, batterie: 1, tipo: 'giri', valore: po.valore,
+    piloti, schedule: [{ id: 0, label: 'Gara', racers: piloti.map((_, k) => ({ playerIdx: k, lane: LANES[k] })) }], creato: po.creato, sensoMarcia: po.sensoMarcia || null,
+    stato: 'attivo', modalita: 'torneo', autoCorsia: (po.autoCorsia || []).slice(), risultati: {}, playoff: true, playoffSecca: true, playoffId: po.id, turno: tu.k
+  };
   const schedule = [0, 1, 2, 3].map(b => ({ id: b, label: 'Manche ' + (b + 1), racers: piloti.map((_, k) => ({ playerIdx: k, lane: LANES[(k + b) % 4] })) }));
   return {
     id: Date.now() + Math.floor(Math.random() * 1000), nome: po.nome + ' · ' + tu.nome, batterie: 4, tipo: po.tipo === 'tempo' ? 'tempo' : 'giri', valore: po.valore,
@@ -4554,7 +4600,7 @@ function poCreaTorneoTurno(po, tu) {
 function poAvviaTurno() {
   const po = window._playoff; if (!po) return;
   const tu = poCorrente(po); if (!tu) return;
-  if (tu.slot.some(x => !x)) { toast('Assegna tutti i piloti del turno', 'error'); return; }
+  if (tu.slot.some(x => !x) || (tu.attesa || []).length) { toast('Assegna tutti i piloti del turno a una corsia', 'error'); return; }
   if (!tu.torneo) tu.torneo = poCreaTorneoTurno(po, tu);
   po.stato = 'in corso';
   if (window._torneoAttivo && !window._torneoAttivo.playoff) window._poPrev = window._torneoAttivo;
@@ -4580,7 +4626,8 @@ function poApplicaTurno(po, tu) {
     const q = 4 - next.diretti;
     tu.passano = tu.ris.slice(0, q).map(x => x.id);
     tu.eliminati = tu.ris.slice(q).map(x => x.id);
-    tu.passano.forEach((id, j) => { next.slot[next.diretti + j] = id; });
+    if (poSecca(po)) { next.qual = tu.passano.slice(); next.attesa = tu.passano.slice(); }   // le corsie le sceglie l'organizzatore trascinandoli
+    else tu.passano.forEach((id, j) => { next.slot[next.diretti + j] = id; });
   } else poFinalizza(po);
 }
 function poRiconcilia(po) {
@@ -4592,7 +4639,23 @@ function poTurnoConcluso(t) {
   const tu = po.turni.find(x => x.k === t.turno);
   if (tu && !tu.concluso) poApplicaTurno(po, tu);
   poSalvaAuto();
+  if (poSecca(po) && tu) return poRisultatoSecca(po, tu);
   showClassificaRotazione(t, true, () => poDopoTurno());
+}
+function poRisultatoSecca(po, tu) {
+  const esc = _cpEsc, medals = ['🥇', '🥈', '🥉'], fin = tu.k === 'fin';
+  const righe = (tu.ris || []).map(r => { const passa = (tu.passano || []).includes(r.id);
+    return `<div style="display:flex;align-items:center;gap:12px;background:var(--bg3);border-radius:10px;padding:10px 14px;border:2px solid ${passa || (fin && r.pos === 1) ? 'var(--green2)' : 'var(--border)'}">
+      <span style="font-size:1.6rem;min-width:40px;text-align:center">${medals[r.pos - 1] || r.pos + '°'}</span>
+      <strong style="flex:1;font-size:1.15rem">${esc(poNome(po, r.id))}</strong>
+      <span style="color:var(--text2);font-size:13px">${r.giri} giri · best ${r.best > 0 ? (r.best / 1000).toFixed(2) + ' s' : '—'}</span>
+      <span style="font-weight:800;min-width:90px;text-align:right;color:${passa ? 'var(--green2)' : 'var(--text2)'}">${fin ? (r.pos === 1 ? '🏆' : '') : (passa ? '✅ passa' : '✖ fuori')}</span></div>`; }).join('');
+  const ov = poOverlay('overlay-classifica-finale-torneo', `<div style="text-align:center;margin-bottom:10px"><div style="font-size:2rem">🏁</div>
+      <h2 style="font-size:1.3rem;font-weight:900;margin:4px 0">Risultato: ${esc(tu.nome)}</h2>
+      <p style="color:var(--text2);font-size:12px;margin:0">${esc(po.nome)} · gara secca da ${po.valore} giri</p></div>
+    <div style="display:grid;gap:8px;margin-bottom:12px">${righe}</div>
+    <button class="btn btn-primary" id="rot-close" style="width:100%;justify-content:center">▶ Al tabellone</button>`);
+  ov.querySelector('#rot-close').onclick = () => { ov.remove(); poDopoTurno(); };
 }
 function poDopoTurno() {
   const po = window._playoff;
@@ -4611,7 +4674,8 @@ async function poRigioca() {
     [{ label: '↻ Rigioca il turno', cls: 'btn-primary', valore: 'si' }, { label: 'Annulla', valore: 'no' }]);
   if (v !== 'si') return;
   u.torneo = null; u.ris = null; u.concluso = false; u.passano = null; u.eliminati = null;
-  if (n) { for (let j = n.diretti; j < 4; j++) n.slot[j] = null; n.torneo = null; }
+  if (n && poSecca(po)) { const q = new Set(n.qual || []); n.slot = n.slot.map(x => q.has(x) ? null : x); n.attesa = []; n.qual = []; n.torneo = null; }
+  else if (n) { for (let j = n.diretti; j < 4; j++) n.slot[j] = null; n.torneo = null; }
   poSalvaAuto(); poRender();
 }
 
@@ -4699,7 +4763,7 @@ function buildPlayoffPdfHtml(po) {
     <tr>${turni.map(t => `<td>${t.ris.map(r => {
       const fina = t.k === 'fin', passa = (t.passano || []).includes(r.id);
       return `<div class="bx ${fina ? (r.pos === 1 ? 'w' : 'out') : (passa ? 'ok' : 'out')}"><b>${r.pos}°</b><span>${esc(poNome(po, r.id))}${fina && r.pos === 1 ? ' 🏆' : ''}${passa ? ' →' : ''}</span></div>`; }).join('')}</td>`).join('')}</tr></table>` : '';
-  return pdfBaseHtml(po.nome || 'Playoff', `Playoff a eliminazione · ${po.piloti.length} piloti · ${po.tipo === 'tempo' ? rotMinTxt(po.valore) : po.valore + ' giri'} per manche · del ${data}`, gp + fin + tab);
+  return pdfBaseHtml(po.nome || 'Playoff', `Playoff a eliminazione · ${po.piloti.length} piloti · ${po.tipo === 'tempo' ? rotMinTxt(po.valore) + ' per manche' : po.valore + ' giri ' + (poSecca(po) ? 'per gara (gara secca)' : 'per manche')} · del ${data}`, gp + fin + tab);
 }
 async function poGeneraPdf(po, opts) {
   opts = opts || {};
@@ -4892,8 +4956,9 @@ async function poCreaDaMenu() {
   const piloti = [...document.querySelectorAll('#mt-piloti-check input:checked')].map(cb => STATE.piloti.find(p => p.id === cb.value)).filter(Boolean);
   if (piloti.length < PO_MIN || piloti.length > PO_MAX) { toast('Il playoff richiede da 6 a 12 piloti', 'error'); return; }
   const mond = undefined;                                          // il Mondiale si decide a fine gara
+  const f = await poChiediFormula(rotParseMin(document.getElementById('mt-val').value, 2.5)); if (!f) return;
   const senso = await chiediSenso('questo playoff', true); if (!senso) return;
-  const po = poCrea({ nome, creato: dataScelta((document.getElementById('mt-data') || {}).value), valore: rotParseMin(document.getElementById('mt-val').value, 2.5), tipo: 'tempo', sensoMarcia: senso,
+  const po = poCrea({ nome, creato: dataScelta((document.getElementById('mt-data') || {}).value), valore: f.valore, tipo: f.tipo, formula: f.formula, sensoMarcia: senso,
     piloti, autoCorsia: LANES.map((_, i) => (document.getElementById('mt-auto-' + i) || {}).value || null), origine: 'menu' });
   if (!po) { toast('Numero di piloti non valido', 'error'); return; }
   po.mondiale = mond;
@@ -4911,9 +4976,9 @@ async function playoffDaTorneo(torneo) {
       [{ label: '➕ Sostituiscilo', cls: 'btn-primary', valore: 'si' }, { label: 'Annulla', valore: 'no' }]);
     if (v !== 'si') return;
   }
-  const giri = await poChiediGiri(2.5); if (giri == null) return;
+  const f = await poChiediFormula(2.5); if (!f) return;
   const ordine = (torneo.classificaFinale && torneo.classificaFinale.length) ? torneo.classificaFinale.map(x => x.id) : torneoFinaleCalcola(torneo).sorted.map(([id]) => id);
-  const po = poCrea({ nome: torneo.nome, creato: torneo.creato, valore: giri, tipo: 'tempo', piloti: torneo.piloti, sensoMarcia: torneo.sensoMarcia || null,
+  const po = poCrea({ nome: torneo.nome, creato: torneo.creato, valore: f.valore, tipo: f.tipo, formula: f.formula, piloti: torneo.piloti, sensoMarcia: torneo.sensoMarcia || null,
     autoCorsia: torneo.autoCorsia, origine: 'torneo', ordine, torneoRef: { id: torneo.id, nome: torneo.nome, puntiSprint: torneo.puntiSprint || {}, mondEsclusi: torneo.mondEsclusi, ordine, nomi: Object.fromEntries(torneo.piloti.map(p => [p.id, nomePilota(p)])) } });
   if (!po) return;
   po.mondialeDef = (torneo.mondiale && torneo.mondiale.valido) ? torneo.mondiale : null; po.mondiale = undefined;   // a fine playoff propone stagione e GP del torneo
@@ -5740,6 +5805,32 @@ async function mondCopiaExcel(n, r) {
 }
 
 // ── giri unici del playoff (chiesti una volta alla creazione dal torneo; default 4)
+// formula del playoff: gara secca (a giri) o a rotazione (4 manche a tempo) → { formula, tipo, valore } | null
+function poChiediFormula(minDef) {
+  return new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'dlg-scelta';
+    ov.style.cssText = 'position:fixed;inset:0;background:#000b;z-index:10100;display:flex;align-items:center;justify-content:center;padding:20px';
+    ov.innerHTML = `<div style="background:var(--bg2);border-radius:14px;padding:22px;max-width:480px;width:100%;box-shadow:0 20px 60px #000a">
+      <h3 style="margin:0 0 8px">🏁 Come si corrono i turni del playoff?</h3>
+      <label style="display:block;background:var(--bg3);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer"><input type="radio" name="po-f" value="secca" checked style="accent-color:var(--accent)">
+        <b>Gara secca</b> a giri: una gara a 4 per turno, passano i primi all'arrivo. Le corsie le scegli tu prima di ogni turno.
+        <div style="margin-top:6px">Giri <input class="form-input" id="po-f-giri" type="number" min="1" max="60" value="10" style="width:80px;display:inline-block"></div></label>
+      <label style="display:block;background:var(--bg3);border-radius:10px;padding:10px 12px;margin-bottom:14px;cursor:pointer"><input type="radio" name="po-f" value="rotazione" style="accent-color:var(--accent)">
+        <b>A rotazione</b>: 4 manche a tempo per turno, ognuno su tutte le corsie, partenze scaglionate.
+        <div style="margin-top:6px">Minuti per manche <input class="form-input" id="po-f-min" type="number" min="0.5" max="30" step="0.5" value="${minDef || 2.5}" style="width:80px;display:inline-block"></div></label>
+      <div style="display:flex;gap:8px"><button class="btn btn-primary" id="po-f-ok" style="flex:1;justify-content:center">▶ Crea il playoff</button><button class="btn btn-secondary" id="po-f-no" style="flex:1;justify-content:center">Annulla</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#po-f-no').onclick = () => { ov.remove(); res(null); };
+    ov.querySelector('#po-f-ok').onclick = () => {
+      if (ov.querySelector('input[name=po-f]:checked').value === 'secca') {
+        const g = parseInt(ov.querySelector('#po-f-giri').value, 10); if (!(g >= 1 && g <= 60)) { toast('Giri da 1 a 60', 'error'); return; }
+        ov.remove(); res({ formula: 'secca', tipo: 'giri', valore: g }); return;
+      }
+      const m = rotParseMin(ov.querySelector('#po-f-min').value, null); if (m == null) { toast('Durata da 0,5 a 30 minuti', 'error'); return; }
+      ov.remove(); res({ formula: 'rotazione', tipo: 'tempo', valore: m });
+    };
+  });
+}
 function poChiediGiri(def) {                         // ora chiede i MINUTI per manche (nome storico della funzione)
   return new Promise(res => {
     const ov = document.createElement('div'); ov.className = 'dlg-scelta';
@@ -5772,7 +5863,7 @@ function poRitira(id) {
   const resto = po.piloti.filter(p => p.id !== id); if (resto.length === po.piloti.length) return;
   const ordine = po.torneoRef && po.torneoRef.ordine ? po.torneoRef.ordine.filter(x => x !== id) : null;
   const tr = po.torneoRef ? Object.assign({}, po.torneoRef, { ordine }) : null;
-  const n = poCrea({ nome: po.nome, creato: po.creato, valore: po.valore, tipo: po.tipo === 'tempo' ? 'tempo' : 'giri', piloti: resto, autoCorsia: po.autoCorsia, origine: po.origine, torneoRef: tr, ordine, sensoMarcia: po.sensoMarcia });
+  const n = poCrea({ nome: po.nome, creato: po.creato, valore: po.valore, tipo: po.tipo === 'tempo' ? 'tempo' : 'giri', formula: po.formula, piloti: resto, autoCorsia: po.autoCorsia, origine: po.origine, torneoRef: tr, ordine, sensoMarcia: po.sensoMarcia });
   if (!n) return;
   n.id = po.id; n.mondiale = po.mondiale; n.mondialeDef = po.mondialeDef || null;
   window._playoff = n; window._poSel = null; poSalvaAuto(); poRender();
@@ -7206,7 +7297,7 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
     const allBest = sorted.map(l => l.bestLap).filter(Boolean);
     const globalBest = allBest.length ? Math.min(...allBest) : null;
     // punti della batteria (solo tornei a punti: non gare singole, non rotazione); stessa regola che finisce nel torneo
-    const ptsMap = (options.torneoId && options.modalita !== 'rotazione' && risultato) ? calcolaPuntiBatteria(risultato) : null;
+    const ptsMap = (options.torneoId && options.modalita !== 'rotazione' && risultato && !(window._torneoCorrente && window._torneoCorrente.playoff)) ? calcolaPuntiBatteria(risultato) : null;
 
     const podium = document.createElement('div');
     podium.style.cssText = `
