@@ -61,7 +61,18 @@ Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a temp
 4 corsie, tempi senza limite di giri. Utili per provare le auto e raccogliere tempi.
 
 ### Mondiale
-Classifica dei gran premi: contano i migliori 5 risultati.
+Classifica dei gran premi: contano i migliori 5 risultati (si può cambiare per ogni stagione).
+
+**Quando si decide se una gara vale.** Non si chiede più all'inizio: alla **fine** di un torneo, di una gara a rotazione, di un playoff o di una 24 Ore compare la finestra **«Vale per il Mondiale?»** con:
+- **Stagione** (proposta quella in corso; si può crearne una nuova da lì);
+- **GP n.** (proposto il prossimo libero) e **fase**: *Fase 1 · Torneo (Sprint)* o *Fase 2 · Playoff*;
+- **Schema punti**: *Sprint* (8-7-6-5-4-3-2-1) o *Gran Premio F1* (25-18-15-12-10-8-6-4-2-1). Proposti: Sprint per torneo, rotazione e 24 Ore, F1 per il playoff.
+
+Una riga grande riassume la scelta (es. «Mondiale 26-27 · GP 4 · Fase 1 · Torneo»). Con **Sì** si passa al riepilogo dei punti, dove si può togliere la spunta a chi non conta (gli altri salgono di posizione). **Non vale** chiude senza punti; **Decido dopo** la ripropone alla prossima apertura. Le gare simulate non valgono mai. Nella 24 Ore i due piloti della squadra prendono gli stessi punti. Il playoff nato da un torneo propone la stessa stagione e lo stesso GP del torneo.
+
+**Correggere un errore.** Nella classifica finale il tasto **Cambia** riapre la finestra: se sposti la gara su un altro GP l'app chiede se togliere i punti da quello di prima. Nella pagina Mondiale: **✖ Sprint** / **✖ Playoff** accanto a un GP tolgono i punti di quella fase; **🌍 Assegna una gara** elenca tornei, rotazioni, playoff e 24 Ore conclusi e salvati e permette di assegnarli (o riassegnarli) in un secondo momento.
+
+**Stagioni.** In alto nella pagina Mondiale scegli la stagione da vedere. **➕ Nuova stagione** ne crea una (es. 27-28), **★ Rendi stagione in corso** cambia quella proposta a fine gara. Le stagioni passate restano consultabili e non cambiano. Il filtro «Iscritti al Mondiale» comprende chi ha almeno un GP nella stagione in corso, oltre ai piloti con la casella *Mondiale 26/27* di Airtable.
 
 **Importa Excel** (riquadro *Gran Premi*): scegli un file .xlsx (anche salvato con LibreOffice Calc) con una riga per pilota, una colonna **Pilota** e le colonne **GP1, GP2, …** con i punti totali di ogni GP. Va bene anche il file creato da *Esporta Excel* (cartella *Classifica Mondiale*). Cella vuota vuol dire GP non disputato; le righe "Totale" e le altre colonne si ignorano. Dopo il controllo degli abbinamenti dei nomi, **fa fede l'Excel**: tutti i GP dell'app vengono sostituiti e quelli che nel file non ci sono vengono cancellati. Resta solo il totale di ogni GP, senza la divisione Sprint/Playoff. Se poi giochi una gara valida per un GP importato, l'app chiede se sostituirne i punti.
 
@@ -111,6 +122,9 @@ La voce **Diagnostica** serve a leggere i dati grezzi del DS-300 dalla porta COM
 - Poi fai passare un'auto sul traguardo e premi il pulsante della corsia nello stesso momento, per associare i byte ricevuti al passaggio.
 - Nelle gare, la modalità reale usa lo stesso collegamento; la modalità simulata no.
 
+### Aggiornamenti
+All'avvio l'app (Riallywood.exe) controlla su GitHub se c'è una versione nuova. Se c'è, mostra le novità e chiede **Aggiorna ora / Più tardi**: con *Aggiorna ora* scarica il file, ne verifica l'impronta SHA-256, si chiude e si riapre da sola (circa un minuto). Dati, impostazioni e Cartella risultati non vengono toccati. In **Impostazioni › Aggiornamenti**: versione installata, **Controlla ora** e **Torna alla versione precedente** (se l'ultimo aggiornamento dà problemi). Serve internet e la cartella dell'app non deve stare in *Programmi* (Windows non lascerebbe scrivere): va bene per esempio Documenti o il Desktop. Se una versione cambia la base Electron, l'app avvisa che serve lo zip completo.
+
 ## 8. Dove sono i dati
 
 - **App desktop:** i dati stanno nella cartella dati dell'app (userData di Electron). PDF, JSON e log seriali stanno in `Documenti\Riallywood`.
@@ -132,12 +146,14 @@ tools/             script di supporto
 - **Installer Windows:** `npm run build:win`.
 - **Aggiornare il manuale nell'app dopo aver modificato `ISTRUZIONI.md`:** `python3 tools/embed_istruzioni.py`, che copia il testo dentro `index.html`.
 - Non salvare mai chiavi Airtable nel repository.
+- **Pubblicare un aggiornamento:** alza `version` in `desktop-app/package.json`, crea l'app (`--win dir`), poi nel ramo `aggiornamenti` metti `resources/app.asar` (rinominato es. `app-1.2.0.asar`) e `latest.json` con `versione`, `note`, `file`, `sha256`, `dimensione`, `electron`, `data`.
 
 ## 10. Cose ancora da verificare sul PC di gara
 
 - Lettura reale del DS-300 e associazione delle corsie.
 - Cartelle Windows e primo salvataggio di un PDF vero.
 - Prima sincronizzazione Airtable.
+- Primo aggiornamento automatico (lo script che sostituisce i file non è ancora stato provato su Windows).
 - Una 24 Ore vera, con audio reale.
 - La tabella delle statistiche avanzate sullo schermo piccolo (910×512): ha 12 colonne e scorre in orizzontale.
 

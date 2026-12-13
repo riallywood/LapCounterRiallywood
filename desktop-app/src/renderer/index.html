@@ -1059,7 +1059,18 @@ Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a temp
 4 corsie, tempi senza limite di giri. Utili per provare le auto e raccogliere tempi.
 
 ### Mondiale
-Classifica dei gran premi: contano i migliori 5 risultati.
+Classifica dei gran premi: contano i migliori 5 risultati (si può cambiare per ogni stagione).
+
+**Quando si decide se una gara vale.** Non si chiede più all'inizio: alla **fine** di un torneo, di una gara a rotazione, di un playoff o di una 24 Ore compare la finestra **«Vale per il Mondiale?»** con:
+- **Stagione** (proposta quella in corso; si può crearne una nuova da lì);
+- **GP n.** (proposto il prossimo libero) e **fase**: *Fase 1 · Torneo (Sprint)* o *Fase 2 · Playoff*;
+- **Schema punti**: *Sprint* (8-7-6-5-4-3-2-1) o *Gran Premio F1* (25-18-15-12-10-8-6-4-2-1). Proposti: Sprint per torneo, rotazione e 24 Ore, F1 per il playoff.
+
+Una riga grande riassume la scelta (es. «Mondiale 26-27 · GP 4 · Fase 1 · Torneo»). Con **Sì** si passa al riepilogo dei punti, dove si può togliere la spunta a chi non conta (gli altri salgono di posizione). **Non vale** chiude senza punti; **Decido dopo** la ripropone alla prossima apertura. Le gare simulate non valgono mai. Nella 24 Ore i due piloti della squadra prendono gli stessi punti. Il playoff nato da un torneo propone la stessa stagione e lo stesso GP del torneo.
+
+**Correggere un errore.** Nella classifica finale il tasto **Cambia** riapre la finestra: se sposti la gara su un altro GP l'app chiede se togliere i punti da quello di prima. Nella pagina Mondiale: **✖ Sprint** / **✖ Playoff** accanto a un GP tolgono i punti di quella fase; **🌍 Assegna una gara** elenca tornei, rotazioni, playoff e 24 Ore conclusi e salvati e permette di assegnarli (o riassegnarli) in un secondo momento.
+
+**Stagioni.** In alto nella pagina Mondiale scegli la stagione da vedere. **➕ Nuova stagione** ne crea una (es. 27-28), **★ Rendi stagione in corso** cambia quella proposta a fine gara. Le stagioni passate restano consultabili e non cambiano. Il filtro «Iscritti al Mondiale» comprende chi ha almeno un GP nella stagione in corso, oltre ai piloti con la casella *Mondiale 26/27* di Airtable.
 
 **Importa Excel** (riquadro *Gran Premi*): scegli un file .xlsx (anche salvato con LibreOffice Calc) con una riga per pilota, una colonna **Pilota** e le colonne **GP1, GP2, …** con i punti totali di ogni GP. Va bene anche il file creato da *Esporta Excel* (cartella *Classifica Mondiale*). Cella vuota vuol dire GP non disputato; le righe "Totale" e le altre colonne si ignorano. Dopo il controllo degli abbinamenti dei nomi, **fa fede l'Excel**: tutti i GP dell'app vengono sostituiti e quelli che nel file non ci sono vengono cancellati. Resta solo il totale di ogni GP, senza la divisione Sprint/Playoff. Se poi giochi una gara valida per un GP importato, l'app chiede se sostituirne i punti.
 
@@ -1109,6 +1120,9 @@ La voce **Diagnostica** serve a leggere i dati grezzi del DS-300 dalla porta COM
 - Poi fai passare un'auto sul traguardo e premi il pulsante della corsia nello stesso momento, per associare i byte ricevuti al passaggio.
 - Nelle gare, la modalità reale usa lo stesso collegamento; la modalità simulata no.
 
+### Aggiornamenti
+All'avvio l'app (Riallywood.exe) controlla su GitHub se c'è una versione nuova. Se c'è, mostra le novità e chiede **Aggiorna ora / Più tardi**: con *Aggiorna ora* scarica il file, ne verifica l'impronta SHA-256, si chiude e si riapre da sola (circa un minuto). Dati, impostazioni e Cartella risultati non vengono toccati. In **Impostazioni › Aggiornamenti**: versione installata, **Controlla ora** e **Torna alla versione precedente** (se l'ultimo aggiornamento dà problemi). Serve internet e la cartella dell'app non deve stare in *Programmi* (Windows non lascerebbe scrivere): va bene per esempio Documenti o il Desktop. Se una versione cambia la base Electron, l'app avvisa che serve lo zip completo.
+
 ## 8. Dove sono i dati
 
 - **App desktop:** i dati stanno nella cartella dati dell'app (userData di Electron). PDF, JSON e log seriali stanno in `Documenti\Riallywood`.
@@ -1130,12 +1144,14 @@ tools/             script di supporto
 - **Installer Windows:** `npm run build:win`.
 - **Aggiornare il manuale nell'app dopo aver modificato `ISTRUZIONI.md`:** `python3 tools/embed_istruzioni.py`, che copia il testo dentro `index.html`.
 - Non salvare mai chiavi Airtable nel repository.
+- **Pubblicare un aggiornamento:** alza `version` in `desktop-app/package.json`, crea l'app (`--win dir`), poi nel ramo `aggiornamenti` metti `resources/app.asar` (rinominato es. `app-1.2.0.asar`) e `latest.json` con `versione`, `note`, `file`, `sha256`, `dimensione`, `electron`, `data`.
 
 ## 10. Cose ancora da verificare sul PC di gara
 
 - Lettura reale del DS-300 e associazione delle corsie.
 - Cartelle Windows e primo salvataggio di un PDF vero.
 - Prima sincronizzazione Airtable.
+- Primo aggiornamento automatico (lo script che sostituisce i file non è ancora stato provato su Windows).
 - Una 24 Ore vera, con audio reale.
 - La tabella delle statistiche avanzate sullo schermo piccolo (910×512): ha 12 colonne e scorre in orizzontale.
 
@@ -1405,6 +1421,21 @@ tools/             script di supporto
                 <button class="btn btn-secondary" onclick="apriCartellaRisultati()">📂 Apri</button>
                 <button class="btn btn-secondary" onclick="document.getElementById('set-cartella-risultati').value=''">↺ Predefinita</button>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-section-title">⬆ Aggiornamenti</div>
+          <div class="settings-row">
+            <div class="settings-row-label">
+              <strong>Versione dell'app</strong>
+              <span id="agg-stato">All'avvio l'app controlla su GitHub se c'è una versione nuova e chiede se installarla</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="badge" id="agg-versione">—</span>
+              <button class="btn btn-secondary" onclick="aggControlla(true)">🔄 Controlla ora</button>
+              <button class="btn btn-secondary" id="agg-indietro" style="display:none" onclick="aggTornaIndietro()">↩ Torna alla versione precedente</button>
             </div>
           </div>
         </div>
@@ -2536,12 +2567,13 @@ STATE.fltMond = { db: 'tutti', sel: 'iscritti' };
 function isIscritto(p) {
   if (STATE.iscrittiMano && typeof STATE.iscrittiMano[p.id] === 'boolean') return STATE.iscrittiMano[p.id];
   if (p['Mondiale 26/27'] === true || p.Mondiale2627 === true) return true;
+  if (STATE.mondIscritti && STATE.mondIscritti.has(String(p.id))) return true;
   return DEMO_PILOTI.some(d => d.id === p.id);          // elenco iscritti integrato (26 piloti 26/27)
 }
 function filtroMondialeHTML(ctx) {
   const v = STATE.fltMond[ctx];
   const b = (val, txt) => `<button class="btn btn-sm ${v === val ? 'btn-primary' : 'btn-secondary'}" onclick="setFiltroMondiale('${ctx}','${val}')">${txt}</button>`;
-  return `<div class="flt-mond" data-ctx="${ctx}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:0"><span style="font-size:12px;color:var(--text2)">Mostra:</span>${b('tutti', 'Tutti i piloti')}${b('iscritti', 'Iscritti al mondiale 26/27')}</div>`;
+  return `<div class="flt-mond" data-ctx="${ctx}" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:0"><span style="font-size:12px;color:var(--text2)">Mostra:</span>${b('tutti', 'Tutti i piloti')}${b('iscritti', 'Iscritti al Mondiale')}</div>`;
 }
 function filtroMondialeAggiorna(ctx) {
   document.querySelectorAll('.flt-mond[data-ctx="' + ctx + '"]').forEach(el => { el.outerHTML = filtroMondialeHTML(ctx); });
@@ -3054,7 +3086,7 @@ async function creaTorneo() {
     return;
   }
 
-  const mond = rot ? null : mondLeggiModale(); if (mond === undefined) return;
+  const mond = undefined;                                          // il Mondiale si decide a fine gara
   const senso = await chiediSenso(rot ? 'questa gara a rotazione' : 'questo torneo', true); if (!senso) return;
   const schedule = rot ? generateScheduleRotazione(pilotiSelezionati) : generateScheduleTorneo(pilotiSelezionati);
   if (!schedule) {
@@ -3786,7 +3818,7 @@ function showClassificaFinaleTorneo(torneo) {
   if (torneo.playoff) return poTurnoConcluso(torneo);
   if (torneo.modalita === 'rotazione') return showClassificaRotazione(torneo, true);
   window._pdfTorneo = torneo;
-  if (torneo.mondiale && torneo.mondiale.valido && torneo.mondEsclusi === undefined && !Object.values(torneo.risultati || {}).some(x => x && x.simulata)) {
+  if (torneo.mondiale && torneo.mondiale.valido && !torneo.mondiale.schema && torneo.mondEsclusi === undefined && !Object.values(torneo.risultati || {}).some(x => x && x.simulata)) {   // tornei iniziati con la versione precedente
     mondChiediEsclusiTorneo(torneo).then(() => { torneoSalva(torneo); showClassificaFinaleTorneo(torneo); });   // prima di salvare i punti: chi va escluso?
     return;
   }
@@ -3878,6 +3910,7 @@ function showClassificaFinaleTorneo(torneo) {
       </div>
     </div>`;
   document.body.appendChild(ov);
+  mondChiediAFine(torneo, 'torneo', async r => { torneoSalva(torneo); const o = document.getElementById('overlay-classifica-finale-torneo'); if (r && o) { o.remove(); showClassificaFinaleTorneo(torneo); } else document.querySelectorAll('[id="mond-riga-torneo"]').forEach(el => { el.outerHTML = mondRigaHtml(torneo, 'torneo'); }); });
 }
 
 
@@ -4186,6 +4219,7 @@ function showClassificaRotazione(torneo, finale, onClose) {
       </div>
     </div>`;
   document.body.appendChild(ov);
+  if (finale && !torneo.playoff) mondChiediAFine(torneo, 'rotazione', () => torneoSalva(torneo));
   rtMostraRanking(ov.id || 'overlay-classifica-parziale');
   { const be = ov.querySelector('#rot-esci'); if (be) be.onclick = () => { esciDalTorneo(torneo); }; }
   ov.querySelector('#rot-close').onclick = () => {
@@ -4629,7 +4663,9 @@ function poFinalizza(po) {
   } else window._poGpPronto = poFinalizza2(po);
 }
 function poFinalizza2(po) {
-  const pr = mondSalvaPlayoff(po).then(r => {
+  const chiedi = !po.mondChiesto && !(po.mondiale && po.mondiale.valido) && !haProve(po);
+  const pr = (chiedi ? new Promise(ok => { if (!mondChiediAFine(po, 'playoff', async m => { if (m) poCalcolaGP(po); poSalvaAuto(); poSalvaGP(po); try { poRender(); } catch (e) {} ok(m ? await mDbLoad(mKey(m.n, m.stagione)) : null); })) ok(null); })
+    : mondSalvaPlayoff(po)).then(r => {
     if (r && r.sprint && Object.keys(r.sprint).length) { const g = mondRiepilogo(r); if (g) po.gp = g; }
     return r; }).catch(e => { console.warn(e); return null; });
   poSalvaGP(po);
@@ -4855,7 +4891,7 @@ async function poCreaDaMenu() {
   if (!nome) { toast('Inserisci il nome del playoff', 'error'); return; }
   const piloti = [...document.querySelectorAll('#mt-piloti-check input:checked')].map(cb => STATE.piloti.find(p => p.id === cb.value)).filter(Boolean);
   if (piloti.length < PO_MIN || piloti.length > PO_MAX) { toast('Il playoff richiede da 6 a 12 piloti', 'error'); return; }
-  const mond = mondLeggiModale(); if (mond === undefined) return;
+  const mond = undefined;                                          // il Mondiale si decide a fine gara
   const senso = await chiediSenso('questo playoff', true); if (!senso) return;
   const po = poCrea({ nome, creato: dataScelta((document.getElementById('mt-data') || {}).value), valore: rotParseMin(document.getElementById('mt-val').value, 2.5), tipo: 'tempo', sensoMarcia: senso,
     piloti, autoCorsia: LANES.map((_, i) => (document.getElementById('mt-auto-' + i) || {}).value || null), origine: 'menu' });
@@ -4880,7 +4916,7 @@ async function playoffDaTorneo(torneo) {
   const po = poCrea({ nome: torneo.nome, creato: torneo.creato, valore: giri, tipo: 'tempo', piloti: torneo.piloti, sensoMarcia: torneo.sensoMarcia || null,
     autoCorsia: torneo.autoCorsia, origine: 'torneo', ordine, torneoRef: { id: torneo.id, nome: torneo.nome, puntiSprint: torneo.puntiSprint || {}, mondEsclusi: torneo.mondEsclusi, ordine, nomi: Object.fromEntries(torneo.piloti.map(p => [p.id, nomePilota(p)])) } });
   if (!po) return;
-  po.mondiale = torneo.mondiale || null;
+  po.mondialeDef = (torneo.mondiale && torneo.mondiale.valido) ? torneo.mondiale : null; po.mondiale = undefined;   // a fine playoff propone stagione e GP del torneo
   const ov = document.getElementById('overlay-classifica-finale-torneo'); if (ov) ov.remove();
   window._playoff = po; window._poVista = 'tab'; window._poSel = null; window._poPrev = null;
   showPage('playoff'); poRender(); poSalvaAuto();
@@ -4899,11 +4935,12 @@ function torneoTermina() {
 // ═══════════════════════════════════════════════════════════════════════════
 //  MONDIALE  (stagione 26-27: punti GP = Sprint del torneo + Playoff; contano i migliori N GP)
 // ═══════════════════════════════════════════════════════════════════════════
-const MOND_STAGIONE = '26-27';
+let MOND_STAGIONE = '26-27';                 // stagione MOSTRATA nella pagina Mondiale (quella «in corso» si legge da mondiale-cfg)
+const MOND_ST_DEF = '26-27';
 const MOND_TOP_DEF = 5;
 const MOND_LEGACY = [["Paolo Sportoletti", [null, 31, 27]], ["Massimo Severi", [25, 30, 31]], ["Marco Becca", [34, 19, 22]], ["Davide Cian", [21, null, null]], ["Giorgio Dettori", [15, null, null]], ["Michele Servalli", [8, null, 15]], ["Giuseppe Boccomino", [null, 11, null]], ["Marco Bolognesi", [null, null, 10]], ["Marco Garofalo", [8, 10, 10]], ["Francesco Cian", [11, null, 6]], ["Duccio Pierazzi", [null, 13, 1]], ["Luigi \"Gigi\" Zucchelli", [4, 8, null]], ["Giovanni Corazza", [null, null, 5]], ["Andrea Cavalli", [null, 4, null]], ["Eleonora Manaresi", [null, 2, null]], ["Leonardo (Firenze)", [2, null, null]], ["Gregorio Manaresi", [null, 1, 2]], ["Silvia Giuliotti", [1, null, null]], ["Alberto Turicchia", [0, null, null]], ["Salvatore Pietrafesa", [0, null, null]], ["Perseo", [null, null, 0]]];   // GP1-GP3 dal file Excel (punteggio totale del GP, regole precedenti)
-const MOND = { top: MOND_TOP_DEF };
-const mKey = n => 'mgp-' + MOND_STAGIONE + '-' + String(n).padStart(2, '0');
+const MOND = { top: MOND_TOP_DEF, cfg: null, vistaOk: false };
+const mKey = (n, st) => 'mgp-' + (st || MOND_STAGIONE) + '-' + String(n).padStart(2, '0');
 const mNomeP = p => nomePilota(p);
 
 // ── accesso ai dati (Electron: cartella dati; browser: localStorage)
@@ -4922,13 +4959,29 @@ async function mDbKeys(prefix) {
     return out;
   } catch (e) { return []; }
 }
-async function mondCaricaCfg() { const c = await mDbLoad('mondiale-cfg'); MOND.top = (c && c.top >= 1 && c.top <= 12) ? c.top : MOND_TOP_DEF; }
-async function mondCaricaGP() {
+// configurazione: { attiva: '26-27', stagioni: { '26-27': { top: 5 }, … } }  (la vecchia forma { top } diventa la stagione 26-27)
+async function mondCfg() {
+  const c = (await mDbLoad('mondiale-cfg')) || {};
+  if (!c.stagioni || !Object.keys(c.stagioni).length) c.stagioni = { [MOND_ST_DEF]: { top: (c.top >= 1 && c.top <= 12) ? c.top : MOND_TOP_DEF } };
+  if (!c.attiva || !c.stagioni[c.attiva]) c.attiva = Object.keys(c.stagioni).sort().pop();
+  MOND.cfg = c; return c;
+}
+const mondTopDi = st => { const s = MOND.cfg && MOND.cfg.stagioni && MOND.cfg.stagioni[st]; return (s && s.top >= 1 && s.top <= 12) ? s.top : MOND_TOP_DEF; };
+async function mondCaricaCfg() {
+  const c = await mondCfg();
+  if (!MOND.vistaOk || !c.stagioni[MOND_STAGIONE]) { MOND_STAGIONE = c.attiva; MOND.vistaOk = true; }
+  MOND.top = mondTopDi(MOND_STAGIONE);
+}
+async function mondCaricaGP(st) {
   const recs = [];
-  for (const k of await mDbKeys('mgp-' + MOND_STAGIONE + '-')) { const r = await mDbLoad(k); if (r && r.n) recs.push(r); }
+  for (const k of await mDbKeys('mgp-' + (st || MOND_STAGIONE) + '-')) { const r = await mDbLoad(k); if (r && r.n) recs.push(r); }
   return recs.sort((a, b) => a.n - b.n);
 }
-async function mondProssimoN() { const recs = (await mondCaricaGP()).filter(r => !r.simulata); return recs.length ? Math.max(...recs.map(r => r.n)) + 1 : 1; }
+async function mondProssimoN(st) { const recs = (await mondCaricaGP(st)).filter(r => !r.simulata); return recs.length ? Math.max(...recs.map(r => r.n)) + 1 : 1; }
+// iscritti della stagione in corso = chi ha almeno un GP (si aggiunge agli iscritti 26/27 di Airtable)
+async function mondAggiornaIscritti() {
+  try { const c = await mondCfg(), s = new Set(); (await mondCaricaGP(c.attiva)).filter(r => !r.simulata).forEach(r => mondChiavi(r).forEach(k => s.add(String(k)))); STATE.mondIscritti = s; } catch (e) {}
+}
 
 // ── Esclusione di piloti dal punteggio del Mondiale (prima di salvare i punti)
 // righe = [{id, nome}] in ordine di classifica; calc(Set di esclusi) → { id: punti }; pre = esclusi già decisi in precedenza
@@ -4984,19 +5037,20 @@ async function mondChiediEsclusiPo(po) {
 // ── salvataggio di una fase (sprint | playoff) del GP n
 async function mondSalvaFase(n, fase, d) {
   n = parseInt(n, 10); if (!(n >= 1)) return null;
-  const k = mKey(n); let r = await mDbLoad(k);
+  const st = d.stagione || MOND_STAGIONE;
+  const k = mKey(n, st); let r = await mDbLoad(k);
   if (r && r.legacy && !r.importato) { toast('GP' + n + ' è un dato importato dal file Excel: non lo sovrascrivo', 'error'); return null; }
   if (r && r.legacy && r.importato) {                                    // GP preso con «Importa Excel»: si può sostituire, ma solo con una gara vera e dopo conferma
     if (d.simulata) { toast('🧪 Simulazione: non salvata nel GP ' + n + ' (importato dall\'Excel)', 'error'); return null; }
     const v = await dialogoScelta('GP ' + n + ' importato dall\'Excel', 'Il GP ' + n + ' ha i punti presi dal file Excel. Sostituirli con i punti di questa gara?',
       [{ label: '↻ Sostituisci', cls: 'btn-primary', valore: 'si' }, { label: 'Annulla (non conta per il Mondiale)', valore: 'no' }]);
     if (v !== 'si') return null;
-    r = { schema: 'riallywood-mgp/1', stagione: MOND_STAGIONE, n, nome: (r.nome && !/^GP\d+$/.test(r.nome)) ? r.nome : (d.nome || ('GP' + n)), data: d.data || r.data || new Date().toISOString(), sprint: null, playoff: null, nomi: {}, fonti: {}, sim: {} };
+    r = { schema: 'riallywood-mgp/1', stagione: st, n, nome: (r.nome && !/^GP\d+$/.test(r.nome)) ? r.nome : (d.nome || ('GP' + n)), data: d.data || r.data || new Date().toISOString(), sprint: null, playoff: null, nomi: {}, fonti: {}, sim: {} };
   }
   if (d.simulata) { toast('🧪 Gara di prova: i punti non vanno nel Mondiale', 'error'); return null; }
   if (r && r.simulata && !d.simulata) r = null;                       // un GP reale sostituisce un test simulato
   if (r && !r.simulata && d.simulata) { toast('🧪 Simulazione: non salvata nel GP ' + n + ' (esiste già un GP reale)', 'error'); return null; }
-  if (!r) r = { schema: 'riallywood-mgp/1', stagione: MOND_STAGIONE, n, nome: d.nome || ('GP' + n), data: d.data || new Date().toISOString(), sprint: null, playoff: null, nomi: {}, fonti: {}, sim: {} };
+  if (!r) r = { schema: 'riallywood-mgp/1', stagione: st, n, nome: d.nome || ('GP' + n), data: d.data || new Date().toISOString(), sprint: null, playoff: null, nomi: {}, fonti: {}, sim: {} };
   const fk = fase === 'sprint' ? 'torneoId' : 'playoffId';
   if (r[fase] && Object.keys(r[fase]).length && r.fonti[fk] != null && r.fonti[fk] !== d.fonteId) {
     const v = await dialogoScelta('GP ' + n + ' già presente', 'Il GP ' + n + ' ha già i punti ' + (fase === 'sprint' ? 'Sprint' : 'Playoff') + ' di un\'altra gara. Sostituirli con questi?',
@@ -5011,10 +5065,11 @@ async function mondSalvaFase(n, fase, d) {
   r.simulata = !!(r.sim.sprint || r.sim.playoff);
   await mDbSave(k, r);
   mondCopiaExcel(n, r);
+  mondAggiornaIscritti();
   return r;
 }
 async function mondSalvaSprint(torneo) {
-  const m = torneo && torneo.mondiale; if (!m || !m.valido) return null;
+  const m = torneo && torneo.mondiale; if (!m || !m.valido || m.schema) return null;   // m.schema = scelto a fine gara: già salvato
   const sim = Object.values(torneo.risultati || {}).some(x => x && x.simulata);
   if (!sim && torneo.mondEsclusi === undefined) {                        // Mondiale attivato dopo la fine del torneo: chiedo adesso chi escludere
     await mondChiediEsclusiTorneo(torneo);
@@ -5029,7 +5084,7 @@ async function mondSalvaSprint(torneo) {
   return mondSalvaFase(m.n, 'sprint', { nome: torneo.nome, data: torneo.creato, punti, nomi, simulata: sim, fonteId: torneo.id, esclusi: [...ex] });
 }
 async function mondSalvaPlayoff(po) {
-  const m = po && po.mondiale; if (!m || !m.valido || !po.classifica) return null;
+  const m = po && po.mondiale; if (!m || !m.valido || m.schema || !po.classifica) return null;
   const sim = poSimulato(po);
   if (!sim && po.mondEsclusi === undefined) { await mondChiediEsclusiPo(po); poCalcolaGP(po); poSalvaAuto(); try { poRender(); } catch (e) {} }   // Mondiale attivato dopo: chiedo adesso
   const ex = new Set(po.mondEsclusi || []);
@@ -5093,7 +5148,7 @@ function mondLeggiModale() {
 }
 async function mondModaleInit(rot) {
   const box = document.getElementById('mt-mond-box'); if (!box) return;
-  box.style.display = rot ? 'none' : 'flex';
+  box.style.display = 'none';                                       // la scelta del Mondiale ora si fa a fine gara
   const ch = document.getElementById('mt-mond'); ch.checked = false;
   document.getElementById('mt-mond-n-wrap').style.display = 'none';
   document.getElementById('mt-mond-info').textContent = '';
@@ -5112,44 +5167,180 @@ async function mondModaleInfo() {
   const s = r.sprint && Object.keys(r.sprint).length, p = r.playoff && Object.keys(r.playoff).length;
   el.textContent = (r.legacy && r.importato) ? '⚠ GP importato con «Importa Excel»: a fine gara ti chiederò se sostituirlo.' : r.legacy ? '⚠ GP importato dal file Excel: non si può sovrascrivere.' : 'GP ' + n + ' esiste già (Sprint ' + (s ? '✓' : '—') + ', Playoff ' + (p ? '✓' : '—') + '): questa fase si aggiunge.';
 }
-// finestra per impostare/cambiare la validità (rete di sicurezza a fine torneo / fine playoff)
-function mondChiedi(def) {
+// ═══ Mondiale a FINE gara: vale? quale stagione, quale GP, quale fase, quale schema di punti → riepilogo → salva ═══
+const MOND_SCHEMI = { sprint: { nome: 'Sprint', scala: () => getPuntiSprint() }, gp: { nome: 'Gran Premio F1', scala: () => getPuntiGP() } };
+const mondSchemaTxt = s => { const m = MOND_SCHEMI[s] || MOND_SCHEMI.sprint; return m.nome + ' (' + m.scala().join('-') + ')'; };
+const mondFaseTxt = f => f === 'playoff' ? 'Fase 2 · Playoff' : 'Fase 1 · Torneo (Sprint)';
+function mondPuntiOrdine(ids, schema, esclusi) {                    // punti per posizione; gli esclusi non prendono punti e gli altri salgono
+  const sc = (MOND_SCHEMI[schema] || MOND_SCHEMI.sprint).scala(), ex = new Set(esclusi || []), out = {}; let k = 0;
+  ids.forEach(id => { out[id] = ex.has(id) ? 0 : (sc[k++] || 0); });
+  return out;
+}
+const _nomeRiga = p => p ? (((p.nome || p.Nome || '') + ' ' + (p.cognome || p.Cognome || '')).trim() || p.nick || p.Nickname || String(p.id)) : '?';
+// ordine d'arrivo finale (righe { id, nome, membri? }) per ogni tipo di gara
+function mondOrdine(o, tipo) {
+  const vero = id => id != null && !/^def-/.test(String(id));
+  if (tipo === 'torneo') { const f = torneoFinaleCalcola(o); return { nome: o.nome, data: o.creato, cosa: 'il torneo «' + o.nome + '»', righe: f.sorted.filter(([id]) => vero(id)).map(([id, d]) => ({ id, nome: d.nome })) }; }
+  if (tipo === 'rotazione') {
+    const ks = Object.keys(o.risultati || {}).map(k => parseInt(k.slice(1), 10)).filter(n => !isNaN(n)).sort((a, b) => a - b);
+    const ult = ks.length ? o.risultati['b' + ks[ks.length - 1]] : null; if (!ult) return null;
+    return { nome: o.nome, data: o.creato, cosa: 'la gara a rotazione «' + o.nome + '»', righe: rotOrdina(ult.classifica || []).filter(r => r.pilota && vero(r.pilota.id)).map(r => ({ id: r.pilota.id, nome: _nomeRiga(r.pilota) })) };
+  }
+  if (tipo === 'playoff') return { nome: o.nome, data: o.creato, cosa: 'il playoff «' + o.nome + '»', righe: poOrdineFinale(o).filter(r => vero(r.id)).map(r => ({ id: r.id, nome: r.nome })) };
+  if (tipo === 'gprec') return { nome: o.nome, data: o.data, cosa: 'il playoff «' + o.nome + '»', righe: (o.piloti || []).slice().sort((a, b) => (a.posizionePlayoff || 99) - (b.posizionePlayoff || 99)).filter(r => vero(r.pilotaId)).map(r => ({ id: r.pilotaId, nome: _nomeRiga({ nome: r.nome, cognome: r.cognome, id: r.pilotaId }) })) };
+  if (tipo === '24ore') return { nome: o.nome, data: o.creato, cosa: 'la 24 Ore «' + o.nome + '»', righe: o24Classifica(o).map(r => { const sq = o.squadre[r.ti]; return { id: 'sq' + r.ti, nome: r.squadra + ' (' + r.piloti.join(' & ') + ')', membri: [sq.a, sq.b].filter(p => p && vero(p.id)).map(p => ({ id: p.id, nome: nomePilota(p) })) }; }) };
+  return null;
+}
+async function mondInfoGP(st, n, fase) {
+  const r = await mDbLoad(mKey(n, st)); if (!r) return 'Nuovo GP.';
+  if (r.legacy && r.importato) return '⚠ GP importato dall\'Excel: ti chiederò se sostituirlo.';
+  if (r.legacy) return '⚠ GP importato dal vecchio Excel: non si può sovrascrivere.';
+  const s = r.sprint && Object.keys(r.sprint).length, p = r.playoff && Object.keys(r.playoff).length;
+  const gia = fase === 'playoff' ? p : s;
+  return (gia ? '⚠ Questo GP ha GIÀ i punti di questa fase: ti chiederò se sostituirli. ' : '') + 'GP ' + n + ' «' + (r.nome || '') + '»: Sprint ' + (s ? '✓' : '—') + ', Playoff ' + (p ? '✓' : '—') + '.';
+}
+// → { valido:true, stagione, n, fase, schema } | null (non vale) | undefined (decido dopo)
+function mondFineGara(o) {
   return new Promise(async res => {
-    const n0 = (def && def.n) || await mondProssimoN();
+    const c = await mondCfg(), esc = _cpEsc, d = o.def || {};
+    const st0 = d.stagione && c.stagioni[d.stagione] ? d.stagione : c.attiva;
+    const n0 = d.n || await mondProssimoN(st0);
     const ov = document.createElement('div'); ov.className = 'dlg-scelta';
-    ov.style.cssText = 'position:fixed;inset:0;background:#000b;z-index:10100;display:flex;align-items:center;justify-content:center;padding:20px';
-    ov.innerHTML = `<div style="background:var(--bg2);border-radius:14px;padding:22px;max-width:420px;width:100%;box-shadow:0 20px 60px #000a">
-      <h3 style="margin:0 0 10px">🌍 Mondiale ${MOND_STAGIONE}</h3>
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:10px"><input type="checkbox" id="mc-on" ${def && def.valido ? 'checked' : ''} style="accent-color:var(--accent)"> Gara valida per il Mondiale</label>
-      <div id="mc-nw" style="margin-bottom:12px;${def && def.valido ? '' : 'display:none'}">GP n. <input class="form-input" id="mc-n" type="number" min="1" max="30" value="${n0}" style="width:80px;display:inline-block"></div>
-      <div style="display:flex;gap:8px"><button class="btn btn-primary" id="mc-ok" style="flex:1;justify-content:center">Conferma</button><button class="btn btn-secondary" id="mc-no" style="flex:1;justify-content:center">Annulla</button></div></div>`;
+    ov.style.cssText = 'position:fixed;inset:0;background:#000c;z-index:10100;display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML = `<div style="background:var(--bg2);border-radius:14px;padding:20px 22px;max-width:520px;width:100%;box-shadow:0 20px 60px #000a;max-height:94vh;overflow:auto">
+      <h3 style="margin:0 0 4px">🌍 Vale per il Mondiale?</h3>
+      <div style="color:var(--text2);font-size:13px;margin-bottom:12px">${esc(o.cosa || 'questa gara')}</div>
+      <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center">
+        <label class="form-label" style="margin:0">Stagione</label>
+        <div style="display:flex;gap:8px;align-items:center"><select class="form-select" id="mf-st" style="width:auto">${Object.keys(c.stagioni).sort().reverse().map(s => `<option value="${esc(s)}" ${s === st0 ? 'selected' : ''}>${esc(s)}${s === c.attiva ? ' ★ in corso' : ''}</option>`).join('')}<option value="__nuova">➕ Nuova stagione…</option></select>
+          <input class="form-input" id="mf-stn" placeholder="es. 27-28" style="width:110px;display:none"></div>
+        <label class="form-label" style="margin:0">GP n.</label>
+        <input class="form-input" id="mf-n" type="number" min="1" max="30" value="${n0}" style="width:80px">
+        <label class="form-label" style="margin:0">Fase del GP</label>
+        <select class="form-select" id="mf-fase" style="width:auto"><option value="sprint" ${d.fase !== 'playoff' ? 'selected' : ''}>${mondFaseTxt('sprint')}</option><option value="playoff" ${d.fase === 'playoff' ? 'selected' : ''}>${mondFaseTxt('playoff')}</option></select>
+        <label class="form-label" style="margin:0">Schema punti</label>
+        <select class="form-select" id="mf-sc" style="width:auto">${Object.keys(MOND_SCHEMI).map(k => `<option value="${k}" ${(d.schema || 'sprint') === k ? 'selected' : ''}>${esc(mondSchemaTxt(k))}</option>`).join('')}</select>
+      </div>
+      <div id="mf-info" style="font-size:12px;color:var(--text2);margin:10px 0 0;min-height:16px"></div>
+      <div id="mf-riep" style="margin:12px 0;padding:10px 12px;border-radius:10px;background:#0d2a3a;color:#4fc3f7;font-size:18px;font-weight:800;text-align:center"></div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-green" id="mf-si" style="justify-content:center">✔ Sì, vale: avanti al riepilogo dei punti</button>
+        <button class="btn btn-secondary" id="mf-no" style="justify-content:center">✖ Non vale per il Mondiale</button>
+        <button class="btn btn-secondary" id="mf-dopo" style="justify-content:center;opacity:.8">⏳ Decido dopo</button></div></div>`;
     document.body.appendChild(ov);
-    ov.querySelector('#mc-on').onchange = e => { ov.querySelector('#mc-nw').style.display = e.target.checked ? '' : 'none'; };
-    ov.querySelector('#mc-no').onclick = () => { ov.remove(); res(undefined); };
-    ov.querySelector('#mc-ok').onclick = () => {
-      const on = ov.querySelector('#mc-on').checked, n = parseInt(ov.querySelector('#mc-n').value, 10);
-      if (on && !(n >= 1 && n <= 30)) { toast('Indica il numero del GP (da 1 a 30)', 'error'); return; }
-      ov.remove(); res(on ? { valido: true, n } : null);
+    const $ = s => ov.querySelector(s);
+    const stSel = () => $('#mf-st').value === '__nuova' ? mondNormSt($('#mf-stn').value) : $('#mf-st').value;
+    const agg = async () => {
+      $('#mf-stn').style.display = $('#mf-st').value === '__nuova' ? '' : 'none';
+      const st = stSel(), n = parseInt($('#mf-n').value, 10), fase = $('#mf-fase').value;
+      $('#mf-riep').innerHTML = `Mondiale <span style="color:#fff">${esc(st || '?')}</span> · GP <span style="color:#fff">${n >= 1 ? n : '?'}</span> · ${esc(mondFaseTxt(fase))}`;
+      $('#mf-info').textContent = ($('#mf-st').value === '__nuova') ? 'Nuova stagione: verrà creata e diventerà la stagione in corso.' : (n >= 1 ? await mondInfoGP(st, n, fase) : '');
     };
+    $('#mf-st').onchange = async () => { if ($('#mf-st').value !== '__nuova') $('#mf-n').value = await mondProssimoN($('#mf-st').value); else $('#mf-n').value = 1; agg(); };
+    ['#mf-stn', '#mf-n'].forEach(s => $(s).oninput = agg); $('#mf-fase').onchange = agg;
+    $('#mf-no').onclick = () => { ov.remove(); res(null); };
+    $('#mf-dopo').onclick = () => { ov.remove(); res(undefined); };
+    $('#mf-si').onclick = async () => {
+      const n = parseInt($('#mf-n').value, 10); if (!(n >= 1 && n <= 30)) { toast('Indica il numero del GP (da 1 a 30)', 'error'); return; }
+      let st = $('#mf-st').value;
+      if (st === '__nuova') { st = await mondCreaStagione($('#mf-stn').value, MOND_TOP_DEF, true); if (!st) return; }
+      ov.remove(); res({ valido: true, stagione: st, n, fase: $('#mf-fase').value, schema: $('#mf-sc').value });
+    };
+    agg();
+  });
+}
+const mondEProva = o => haProve(o);
+// flusso completo: chiede, mostra il riepilogo con le esclusioni, salva; se cambia GP toglie i punti dal GP di prima
+async function mondFlusso(obj, tipo) {
+  if (!obj) return undefined;
+  if (mondEProva(obj)) { toast('🧪 Gara di prova: non vale per il Mondiale', 'error'); return null; }
+  const ord = mondOrdine(obj, tipo); if (!ord || !ord.righe.length) { toast('Classifica finale non disponibile', 'error'); return undefined; }
+  const faseDef = (tipo === 'playoff' || tipo === 'gprec') ? 'playoff' : 'sprint';
+  const prima = obj.mondiale && obj.mondiale.valido ? obj.mondiale : null;
+  const base = prima || obj.mondialeDef || null;                        // il playoff nato da un torneo propone stagione e GP del torneo
+  const def = { stagione: base && base.stagione, n: base && base.n, fase: prima ? (prima.fase || faseDef) : faseDef, schema: prima ? (prima.schema || (faseDef === 'playoff' ? 'gp' : 'sprint')) : (faseDef === 'playoff' ? 'gp' : 'sprint') };
+  const m = await mondFineGara({ cosa: ord.cosa, def });
+  if (m === undefined) return undefined;
+  if (m === null) {
+    if (prima && prima.stagione && prima.n) await mondTogliFase(prima.stagione, prima.n, prima.fase || faseDef, true, obj.id);
+    obj.mondiale = null; return null;
+  }
+  const ids = ord.righe.map(r => r.id);
+  const pre = (tipo === 'playoff' && obj.torneoRef && obj.torneoRef.mondEsclusi) ? obj.torneoRef.mondEsclusi.filter(id => ids.includes(id)) : [];
+  const ex = await mondChiediEsclusi('Mondiale ' + m.stagione + ' · GP ' + m.n + ' · ' + (m.fase === 'playoff' ? 'Playoff' : 'Torneo'), 'Punti ' + MOND_SCHEMI[m.schema].nome, ord.righe, exS => mondPuntiOrdine(ids, m.schema, [...exS]), pre);
+  const pt = mondPuntiOrdine(ids, m.schema, ex), punti = {}, nomi = {}, esclusiP = [];
+  ord.righe.forEach(r => {
+    const membri = r.membri || [{ id: r.id, nome: r.nome }];
+    if (ex.includes(r.id)) { membri.forEach(x => esclusiP.push(x.id)); return; }
+    membri.forEach(x => { punti[x.id] = pt[r.id]; nomi[x.id] = x.nome; });
+  });
+  const rec = await mondSalvaFase(m.n, m.fase, { stagione: m.stagione, nome: ord.nome, data: ord.data, punti, nomi, simulata: false, fonteId: obj.id, esclusi: esclusiP });
+  if (!rec) return undefined;
+  if (prima && prima.stagione && prima.n && (prima.stagione !== m.stagione || prima.n !== m.n || (prima.fase || faseDef) !== m.fase)) {
+    const v = await dialogoScelta('Togliere i punti dal GP di prima?', 'Questa gara era assegnata al Mondiale ' + prima.stagione + ', GP ' + prima.n + '. Tolgo da lì i suoi punti?',
+      [{ label: '✖ Sì, toglili da lì', cls: 'btn-primary', valore: 'si' }, { label: 'No, lasciali', valore: 'no' }]);
+    if (v === 'si') await mondTogliFase(prima.stagione, prima.n, prima.fase || faseDef, false, obj.id);
+  }
+  obj.mondiale = { valido: true, stagione: m.stagione, n: m.n, fase: m.fase, schema: m.schema };
+  if (tipo === 'torneo' || tipo === 'playoff') obj.mondEsclusi = ex;
+  toast('🌍 Punti salvati: Mondiale ' + m.stagione + ', GP ' + m.n);
+  return obj.mondiale;
+}
+// domanda automatica a fine gara (una volta sola; «Decido dopo» la ripropone)
+function mondChiediAFine(obj, tipo, dopo) {
+  if (!obj || obj.mondChiesto || (obj.mondiale && obj.mondiale.valido) || mondEProva(obj)) return false;
+  obj.mondChiesto = true;
+  setTimeout(async () => {
+    let r; try { r = await mondFlusso(obj, tipo); } catch (e) { console.error('Mondiale', e); toast('Errore nel salvataggio del Mondiale: ' + (e && e.message || e), 'error'); }
+    if (r === undefined) obj.mondChiesto = false;
+    try { if (dopo) await dopo(r); } catch (e) { console.warn(e); }
+  }, 500);
+  return true;
+}
+// «Assegna una gara» dalla pagina Mondiale: tornei, rotazioni, playoff e 24 Ore conclusi e salvati
+async function mondCandidati() {
+  const out = [], visti = new Set();
+  const add = (k, o, tipo) => { if (!o || haProve(o)) return; const id = tipo + ':' + o.id; if (visti.has(id)) return; visti.add(id); out.push({ k, o, tipo }); };
+  for (const k of await mDbKeys('')) {
+    if (/^torneo-(attivo|salvato)-/.test(k)) { const o = await mDbLoad(k); if (o && o.stato === 'concluso' && !o.playoff && o.risultati) add(k, o, o.modalita === 'rotazione' ? 'rotazione' : 'torneo'); }
+    else if (/^ore24-/.test(k) && k !== 'ore24-attivo') { const o = await mDbLoad(k); if (o && o.stato === 'concluso' && o.squadre) add(k, o, '24ore'); }
+    else if (/^gp-/.test(k)) { const o = await mDbLoad(k); if (o && o.piloti && o.schema === 'riallywood-gp/1') add(k, o, 'gprec'); }
+  }
+  return out.sort((a, b) => String(b.o.creato || b.o.data || '').localeCompare(String(a.o.creato || a.o.data || '')));
+}
+async function mondAssegnaUI() {
+  const lista = await mondCandidati(), esc = _cpEsc, TIPI = { torneo: '🏆 Torneo', rotazione: '🔄 Rotazione', '24ore': '🌙 24 Ore', gprec: '🏁 Playoff' };
+  const ov = poOverlay('overlay-mond-ass', `<h3 style="margin:0 0 6px">🌍 Assegna una gara al Mondiale</h3>
+    <p style="font-size:12px;color:var(--text2);margin:0 0 10px">Gare concluse e salvate (non le prove). Scegline una: si apre la stessa finestra di fine gara.</p>
+    <div style="display:grid;gap:6px;max-height:60vh;overflow:auto">${lista.length ? lista.map((c, i) => { const m = c.o.mondiale;
+      return `<button class="btn btn-secondary" data-i="${i}" style="justify-content:space-between;text-align:left"><span>${TIPI[c.tipo]} · <b>${esc(c.o.nome || '')}</b> <span style="color:var(--text2);font-size:12px">${esc(fmtDataOra(c.o.creato || c.o.data || ''))}</span></span>
+        <span style="font-size:12px;color:${m && m.valido ? '#4fc3f7' : 'var(--text2)'}">${m && m.valido ? 'Mondiale ' + esc(m.stagione || MOND_ST_DEF) + ' · GP ' + m.n : 'non assegnata'}</span></button>`; }).join('') : '<span style="color:var(--text2)">Nessuna gara conclusa trovata.</span>'}</div>
+    <div style="margin-top:12px"><button class="btn btn-secondary" id="ma-no" style="width:100%;justify-content:center">Chiudi</button></div>`);
+  ov.querySelector('#ma-no').onclick = () => ov.remove();
+  ov.querySelectorAll('button[data-i]').forEach(b => b.onclick = async () => {
+    const c = lista[+b.dataset.i]; ov.remove();
+    const r = await mondFlusso(c.o, c.tipo); if (r === undefined) return;
+    c.o.mondChiesto = true; await mDbSave(c.k, c.o);
+    const vivo = window._torneoAttivo && window._torneoAttivo.id === c.o.id ? window._torneoAttivo : (O24.G && O24.G.id === c.o.id ? O24.G : null);
+    if (vivo) { vivo.mondiale = c.o.mondiale; vivo.mondEsclusi = c.o.mondEsclusi; vivo.mondChiesto = true; }
+    mondRender();
   });
 }
 function mondRigaHtml(obj, tipo) {
   const m = obj && obj.mondiale, id = 'mond-riga-' + tipo;
-  const txt = m && m.valido ? `🌍 <strong>Valido per il Mondiale</strong> · GP ${m.n}` : '🌍 Non valido per il Mondiale';
+  const txt = m && m.valido ? `🌍 <strong>Mondiale ${_cpEsc(m.stagione || MOND_ST_DEF)}</strong> · GP ${m.n}` : (m === null ? '🌍 Non valido per il Mondiale' : '🌍 Mondiale: non ancora deciso');
   return `<span id="${id}" style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:${m && m.valido ? '#4fc3f7' : 'var(--text2)'}">${txt}
     <button class="btn btn-secondary btn-sm" style="padding:2px 8px;font-size:11px" onclick="mondImposta('${tipo}')">${m && m.valido ? 'Cambia' : 'Imposta'}</button></span>`;
 }
 async function mondImposta(tipo) {
-  const obj = tipo === 'torneo' ? window._pdfTorneo : window._playoff; if (!obj) return;
-  const v = await mondChiedi(obj.mondiale); if (v === undefined) return;
-  obj.mondiale = v;
+  const obj = tipo === 'torneo' ? window._pdfTorneo : tipo === '24ore' ? O24.G : window._playoff; if (!obj) return;
+  const t = tipo === 'torneo' ? (obj.modalita === 'rotazione' ? 'rotazione' : 'torneo') : tipo === 'po' ? 'playoff' : tipo;
+  const r = await mondFlusso(obj, t); if (r === undefined) return;
+  obj.mondChiesto = true;
   document.querySelectorAll('[id="mond-riga-' + tipo + '"]').forEach(el => { el.outerHTML = mondRigaHtml(obj, tipo); });
-  if (tipo === 'torneo') { torneoSalva(obj); if (v) await mondSalvaSprint(obj); }
-  else {
-    poSalvaAuto();
-    if (obj.stato === 'concluso') { const r = await mondSalvaPlayoff(obj); if (r) { const g = mondRiepilogo(r); if (g) obj.gp = g.map(x => ({ id: x.id, nome: x.nome, sprint: x.sprint, playoff: x.playoff, totale: x.totale })); } }
-  }
-  toast(v ? '🌍 GP ' + v.n + ' valido per il Mondiale' : 'Gara non valida per il Mondiale');
+  if (tipo === 'torneo') { torneoSalva(obj); if (r && t === 'torneo') { const o = document.getElementById('overlay-classifica-finale-torneo'); if (o) { o.remove(); showClassificaFinaleTorneo(obj); } } }
+  else if (tipo === '24ore') { o24Salva(obj); if (obj.stato === 'concluso') mDbSave('ore24-' + obj.id, obj); o24Render(); }
+  else { if (r) poCalcolaGP(obj); poSalvaAuto(); if (obj.stato === 'concluso') poSalvaGP(obj); }
 }
 
 // ── pagina Mondiale
@@ -5176,13 +5367,18 @@ async function mondRender() {
     return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--bg3);border-radius:10px;padding:8px 12px">
       <strong style="min-width:64px">GP ${r.n}</strong><span style="flex:1;min-width:120px">${esc(r.nome || '')} <span style="color:var(--text2);font-size:12px">${r.data ? '· ' + esc(fmtDataOra(r.data)) : ''}</span></span>
       ${bad}${r.simulata ? ' <span class="badge" style="background:#ff980033;color:#ffb74d">🧪 simulato</span>' : ''}
+      ${!r.legacy && s ? `<button class="btn btn-secondary btn-sm" title="Togli i punti Sprint (torneo) da questo GP" onclick="mondTogliFaseUI(${r.n},'sprint')">✖ Sprint</button>` : ''}
+      ${!r.legacy && p ? `<button class="btn btn-secondary btn-sm" title="Togli i punti Playoff da questo GP" onclick="mondTogliFaseUI(${r.n},'playoff')">✖ Playoff</button>` : ''}
       <button class="btn btn-secondary btn-sm" onclick="mondEdita(${r.n})">✏ Modifica</button>
       <button class="btn btn-secondary btn-sm" onclick="mondElimina(${r.n})">🗑</button></div>`;
   }).join('');
   c.innerHTML = `
     <div class="card" style="padding:14px 16px;margin-bottom:14px">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-        <h3 style="font-size:18px;font-weight:800;color:var(--accent2);margin-right:auto">Classifica Mondiale ${MOND_STAGIONE}</h3>
+        <h3 style="font-size:18px;font-weight:800;color:var(--accent2)">Classifica Mondiale</h3>
+        <select class="form-select" style="width:auto" onchange="mondVista(this.value)">${Object.keys(MOND.cfg.stagioni).sort().reverse().map(s => `<option value="${esc(s)}" ${s === MOND_STAGIONE ? 'selected' : ''}>${esc(s)}${s === MOND.cfg.attiva ? ' ★ in corso' : ''}</option>`).join('')}</select>
+        ${MOND_STAGIONE === MOND.cfg.attiva ? '<span class="badge badge-green">stagione in corso</span>' : '<button class="btn btn-secondary btn-sm" onclick="mondSetAttiva()">★ Rendi stagione in corso</button>'}
+        <button class="btn btn-secondary btn-sm" onclick="mondNuovaStagione()" style="margin-right:auto">➕ Nuova stagione</button>
         <label style="font-size:13px;color:var(--text2)">Contano i migliori
           <input class="form-input" id="md-top" type="number" min="1" max="12" value="${top}" style="width:60px;display:inline-block" onchange="mondSetTop(this.value)"> GP</label>
         ${nSim ? `<label style="font-size:13px;color:var(--text2);cursor:pointer"><input type="checkbox" ${incl ? 'checked' : ''} onchange="mondToggleSim(this.checked)" style="accent-color:var(--accent)"> includi simulati (${nSim})</label>` : ''}
@@ -5191,12 +5387,55 @@ async function mondRender() {
     <div class="card" style="padding:14px 16px">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
         <h3 style="font-size:16px;font-weight:800;margin-right:auto">Gran Premi</h3>
-        ${haLegacy ? '' : '<button class="btn btn-secondary btn-sm" onclick="mondImporta()">📥 Importa GP1–3 (Excel)</button>'}
+        ${haLegacy || MOND_STAGIONE !== MOND_ST_DEF ? '' : '<button class="btn btn-secondary btn-sm" onclick="mondImporta()">📥 Importa GP1–3 (Excel)</button>'}
+        <button class="btn btn-secondary btn-sm" onclick="mondAssegnaUI()">🌍 Assegna una gara</button>
         <label class="btn btn-secondary btn-sm" style="cursor:pointer" title="Sostituisce tutti i GP del Mondiale con quelli del file Excel (fa fede l'Excel)">📥 Importa Excel<input type="file" accept=".xlsx" style="display:none" onchange="mondImportaExcel(this.files[0]);this.value=''"></label>
         <button class="btn btn-secondary btn-sm" onclick="mondNuovoGP()">➕ GP manuale</button></div>
       <div style="display:grid;gap:8px">${gpList || '<span style="color:var(--text2);font-size:13px">Nessun GP registrato.</span>'}</div></div>`;
 }
-async function mondSetTop(v) { const n = parseInt(v, 10); MOND.top = (n >= 1 && n <= 12) ? n : MOND_TOP_DEF; await mDbSave('mondiale-cfg', { top: MOND.top }); mondRender(); }
+async function mondSetTop(v) { const n = parseInt(v, 10); MOND.top = (n >= 1 && n <= 12) ? n : MOND_TOP_DEF; const c = await mondCfg(); c.stagioni[MOND_STAGIONE] = Object.assign({}, c.stagioni[MOND_STAGIONE], { top: MOND.top }); await mDbSave('mondiale-cfg', c); mondRender(); }
+async function mondVista(st) { MOND_STAGIONE = st; MOND.vistaOk = true; mondRender(); }
+async function mondSetAttiva() { const c = await mondCfg(); c.attiva = MOND_STAGIONE; await mDbSave('mondiale-cfg', c); await mondAggiornaIscritti(); toast('🌍 ' + MOND_STAGIONE + ' è ora la stagione in corso'); mondRender(); }
+const mondNormSt = s => String(s || '').trim().replace(/[\/]+/g, '-').replace(/[^\w\- ]+/g, '').replace(/\s+/g, ' ').slice(0, 20);
+async function mondCreaStagione(nome, top, attiva) {
+  const st = mondNormSt(nome); if (st.length < 2) { toast('Nome della stagione non valido (es. 27-28)', 'error'); return null; }
+  const c = await mondCfg(); if (c.stagioni[st]) { toast('La stagione ' + st + ' esiste già', 'error'); return null; }
+  c.stagioni[st] = { top: (top >= 1 && top <= 12) ? top : MOND_TOP_DEF, creata: new Date().toISOString() };
+  if (attiva) c.attiva = st;
+  await mDbSave('mondiale-cfg', c); await mondAggiornaIscritti();
+  return st;
+}
+function mondNuovaStagione() {
+  const ov = poOverlay('overlay-mond-st', `<h3 style="margin:0 0 10px">➕ Nuova stagione del Mondiale</h3>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div class="form-group" style="margin:0"><label class="form-label">Nome (es. 27-28)</label><input class="form-input" id="ms-nome" style="width:140px" placeholder="27-28"></div>
+      <div class="form-group" style="margin:0"><label class="form-label">Contano i migliori</label><input class="form-input" id="ms-top" type="number" min="1" max="12" value="${MOND_TOP_DEF}" style="width:70px"> GP</div>
+      <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="ms-att" checked style="accent-color:var(--accent)"> diventa la stagione in corso</label></div>
+    <p style="font-size:12px;color:var(--text2);margin:10px 0 0">Le stagioni precedenti restano consultabili e non cambiano.</p>
+    <div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary" id="ms-ok" style="flex:1;justify-content:center">➕ Crea</button><button class="btn btn-secondary" id="ms-no" style="flex:1;justify-content:center">Annulla</button></div>`);
+  ov.querySelector('#ms-no').onclick = () => ov.remove();
+  ov.querySelector('#ms-ok').onclick = async () => {
+    const st = await mondCreaStagione(ov.querySelector('#ms-nome').value, parseInt(ov.querySelector('#ms-top').value, 10), ov.querySelector('#ms-att').checked);
+    if (!st) return; ov.remove(); MOND_STAGIONE = st; MOND.vistaOk = true; toast('🌍 Creata la stagione ' + st); mondRender();
+  };
+}
+// togli i punti di una fase (sprint | playoff) da un GP: per rimediare a un'assegnazione sbagliata
+async function mondTogliFase(st, n, fase, conferma, fonteId) {
+  const k = mKey(n, st), r = await mDbLoad(k); if (!r || r.legacy || !r[fase]) return false;
+  if (fonteId != null && r.fonti && r.fonti[fase === 'sprint' ? 'torneoId' : 'playoffId'] != null && r.fonti[fase === 'sprint' ? 'torneoId' : 'playoffId'] !== fonteId) return false;   // lì ora ci sono i punti di un'altra gara: non li tocco
+  if (conferma) {
+    const v = await dialogoScelta('Togliere i punti ' + (fase === 'sprint' ? 'Sprint (torneo)' : 'Playoff') + '?', 'Mondiale ' + st + ', GP ' + n + ': i punti di questa fase escono dalla classifica. Non si può annullare (la gara resta salvata e si può riassegnare).',
+      [{ label: '✖ Togli i punti', cls: 'btn-primary', valore: 'si' }, { label: 'Annulla', valore: 'no' }]);
+    if (v !== 'si') return false;
+  }
+  r[fase] = null; if (r.fonti) delete r.fonti[fase === 'sprint' ? 'torneoId' : 'playoffId']; if (r.esclusi) delete r.esclusi[fase];
+  const vuoto = !(r.sprint && Object.keys(r.sprint).length) && !(r.playoff && Object.keys(r.playoff).length);
+  if (vuoto) { try { if (window.electronAPI && window.electronAPI.saveData) await window.electronAPI.saveData(k, null); else localStorage.removeItem('riallywood-' + k); } catch (e) {} }
+  else await mDbSave(k, r);
+  mondAggiornaIscritti();
+  return true;
+}
+async function mondTogliFaseUI(n, fase) { if (await mondTogliFase(MOND_STAGIONE, n, fase, true)) { toast('Punti tolti dal GP ' + n); mondRender(); } }
 function mondToggleSim(on) { window._mondSim = !!on; mondRender(); }
 async function mondElimina(n) {
   const v = await dialogoScelta('Eliminare il GP ' + n + '?', 'I punti di questo GP escono dalla classifica del Mondiale. L\'operazione non si può annullare.',
@@ -5435,7 +5674,8 @@ function mZip(files) {
 }
 const mXe = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mCol = i => { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
-function mondXlsx(recs, top) {
+function mondXlsx(recs, top, st) {
+  st = st || MOND_STAGIONE;
   const cl = mondClassifica(recs, top, false), NG = Math.max(12, ...cl.gps, 0);
   const cS = (r, c, t, s) => `<c r="${mCol(c)}${r}" s="${s}" t="inlineStr"><is><t>${mXe(t)}</t></is></c>`;
   const cN = (r, c, v, s) => `<c r="${mCol(c)}${r}" s="${s}"><v>${v}</v></c>`;
@@ -5453,7 +5693,7 @@ function mondXlsx(recs, top) {
   });
   const cols = `<cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="${NG + 1}" width="7" customWidth="1"/><col min="${NG + 2}" max="${NG + 7}" width="13" customWidth="1"/></cols>`;
   const sh1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>${cols}<sheetData>${rows}</sheetData></worksheet>`;
-  const note = ['Mondiale ' + MOND_STAGIONE + ' — generato da Riallywood il ' + new Date().toLocaleDateString('it-IT'),
+  const note = ['Mondiale ' + st + ' — generato da Riallywood il ' + new Date().toLocaleDateString('it-IT'),
     'Punti di un GP (dal GP4): Sprint del torneo (8-7-6-5-4-3-2-1) + Playoff (25-18-15-12-10-8-6-4-2-1). GP1-GP3: totali con le regole precedenti.',
     'Classifica: somma dei migliori ' + top + ' GP di ogni pilota (in verde i GP che contano; se ne ha meno, somma quelli che ha).',
     'Parità nella Top ' + top + ': più vittorie nei GP, poi più podi, poi totale.',
@@ -5468,7 +5708,7 @@ function mondXlsx(recs, top) {
   return mZip([
     { name: '[Content_Types].xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
     { name: '_rels/.rels', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
-    { name: 'xl/workbook.xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets><sheet name="Classifica ${MOND_STAGIONE}" sheetId="1" r:id="rId1"/><sheet name="Regole" sheetId="2" r:id="rId2"/></sheets></workbook>` },
+    { name: 'xl/workbook.xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets><sheet name="Classifica ${st}" sheetId="1" r:id="rId1"/><sheet name="Regole" sheetId="2" r:id="rId2"/></sheets></workbook>` },
     { name: 'xl/_rels/workbook.xml.rels', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
     { name: 'xl/styles.xml', text: styles }, { name: 'xl/worksheets/sheet1.xml', text: sh1 }, { name: 'xl/worksheets/sheet2.xml', text: sh2 }]);
 }
@@ -5494,8 +5734,8 @@ async function mondEsporta() {
 async function mondCopiaExcel(n, r) {
   try {
     if (!(window.electronAPI && window.electronAPI.saveFile) || (r && r.simulata)) return;
-    await mondCaricaCfg(); const recs = await mondCaricaGP();
-    await mondSalvaXlsx(mondXlsx(recs, MOND.top), 'Classifica GP Mondiale ' + MOND_STAGIONE + ' - dopo GP' + n + '.xlsx', false);
+    const st = (r && r.stagione) || MOND_STAGIONE; await mondCfg(); const recs = await mondCaricaGP(st);
+    await mondSalvaXlsx(mondXlsx(recs, mondTopDi(st), st), 'Classifica GP Mondiale ' + st + ' - dopo GP' + n + '.xlsx', false);
   } catch (e) { console.warn('copia Excel', e); }
 }
 
@@ -5534,7 +5774,7 @@ function poRitira(id) {
   const tr = po.torneoRef ? Object.assign({}, po.torneoRef, { ordine }) : null;
   const n = poCrea({ nome: po.nome, creato: po.creato, valore: po.valore, tipo: po.tipo === 'tempo' ? 'tempo' : 'giri', piloti: resto, autoCorsia: po.autoCorsia, origine: po.origine, torneoRef: tr, ordine, sensoMarcia: po.sensoMarcia });
   if (!n) return;
-  n.id = po.id; n.mondiale = po.mondiale || null;
+  n.id = po.id; n.mondiale = po.mondiale; n.mondialeDef = po.mondialeDef || null;
   window._playoff = n; window._poSel = null; poSalvaAuto(); poRender();
   toast('🚪 Pilota ritirato: restano ' + resto.length);
 }
@@ -7268,7 +7508,10 @@ function o24Render() {
   const esc = _cpEsc, fatte = G.batterie.length, nB = G.nBatterie, conclusa = G.stato === 'concluso';
   const chips = Array.from({ length: nB }, (_, i) => `<span style="padding:5px 12px;border-radius:14px;font-weight:700;font-size:13px;background:${i < fatte ? '#1f6f3b' : (i === fatte && !conclusa ? 'var(--accent)' : 'var(--bg3)')};color:${i < fatte || i === fatte ? '#fff' : 'var(--text2)'}">B${i + 1} ${i < fatte ? '✔' : ''}</span>`).join(' ');
   let corpo = '';
-  if (conclusa) corpo = o24FinaleHtml(G);
+  if (conclusa) {
+    corpo = o24FinaleHtml(G) + `<div class="card" style="margin-top:10px">${mondRigaHtml(G, '24ore')}</div>`;
+    mondChiediAFine(G, '24ore', async () => { await o24Salva(G); await mDbSave('ore24-' + G.id, G); o24Render(); });
+  }
   else corpo = o24ProssimaHtml(G, fatte) + (fatte ? o24StoricoBatterieHtml(G) : '');
   box.innerHTML = `<div class="card" style="margin-bottom:14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -9410,6 +9653,44 @@ if (window.electronAPI && window.electronAPI.onFotoProgress) window.electronAPI.
 // ═══════════════════════════════════════════════════════════════════════════
 //  INIT
 // ═══════════════════════════════════════════════════════════════════════════
+// ─── Aggiornamento automatico da GitHub (ramo «aggiornamenti») ────────────────
+async function aggMostraInfo() {
+  const api = window.electronAPI; if (!api || !api.updateInfo) return null;
+  try {
+    const i = await api.updateInfo(), v = document.getElementById('agg-versione'), b = document.getElementById('agg-indietro');
+    if (v) v.textContent = 'v' + i.versione;
+    if (b) b.style.display = i.precedente ? '' : 'none';
+    return i;
+  } catch (e) { return null; }
+}
+async function aggControlla(manuale) {
+  const api = window.electronAPI, st = document.getElementById('agg-stato');
+  if (!api || !api.updateCheck) { if (manuale) toast('Aggiornamenti disponibili solo nell\'app per Windows', 'error'); return; }
+  if (st && manuale) st.textContent = 'Controllo in corso…';
+  const r = await api.updateCheck();
+  if (!r.ok) { if (st) st.textContent = 'Controllo non riuscito: ' + r.error; if (manuale) toast('Controllo aggiornamenti non riuscito (internet?)', 'error'); return; }
+  if (!r.nuova) { if (st) st.textContent = 'Hai l\'ultima versione (' + r.attuale + ')'; if (manuale) toast('✔ Hai già l\'ultima versione (' + r.attuale + ')'); return; }
+  if (st) st.textContent = 'Disponibile la versione ' + r.ultima + ' (tu hai la ' + r.attuale + ')';
+  if (!r.electronOk) { await dialogoScelta('Nuova versione ' + _cpEsc(r.ultima), 'Questa versione va installata con lo zip completo (cambia la base Electron). Chiedi lo zip nuovo.', [{ label: 'OK', valore: 'ok' }]); return; }
+  if (!r.impacchettata) { if (manuale) toast('Versione ' + r.ultima + ' disponibile: l\'aggiornamento automatico funziona solo in Riallywood.exe', 'error'); return; }
+  if (document.getElementById('race-overlay') || document.getElementById('o24-ov')) return;      // mai durante una gara
+  const v = await dialogoScelta('⬆ Nuova versione ' + _cpEsc(r.ultima), 'Hai la versione ' + _cpEsc(r.attuale) + '.' + (r.note ? '\n\nNovità:\n' + _cpEsc(r.note) : '') + '\n\nL\'app scarica la nuova versione, si chiude e si riapre da sola (circa un minuto). I dati e la Cartella risultati non vengono toccati.',
+    [{ label: '⬆ Aggiorna ora', cls: 'btn-primary', valore: 'si' }, { label: 'Più tardi', valore: 'no' }]);
+  if (v !== 'si') return;
+  toast('⬇ Scarico la versione ' + r.ultima + '…');
+  const d = await api.updateDownload();
+  if (!d.ok) { await dialogoScelta('Aggiornamento non riuscito', _cpEsc(d.error), [{ label: 'OK', valore: 'ok' }]); return; }
+  toast('✔ Versione ' + d.versione + ' scaricata e verificata: riavvio…');
+  setTimeout(() => api.updateInstall(), 800);
+}
+async function aggTornaIndietro() {
+  const api = window.electronAPI; if (!api || !api.updateRollback) return;
+  const v = await dialogoScelta('↩ Tornare alla versione precedente?', 'L\'app si chiude e si riapre con la versione installata prima dell\'ultimo aggiornamento. I dati non vengono toccati.',
+    [{ label: '↩ Sì, torna indietro', cls: 'btn-primary', valore: 'si' }, { label: 'Annulla', valore: 'no' }]);
+  if (v !== 'si') return;
+  const r = await api.updateRollback(); if (!r.ok) toast(r.error, 'error');
+}
+
 async function init() {
   await loadConfig();
   await caricaPilotiLocali();
@@ -9426,6 +9707,8 @@ async function init() {
   try { if (window.electronAPI && window.electronAPI.prepareResultsDir) await window.electronAPI.prepareResultsDir(); } catch (e) {}
   try { await pulisciProveSalvate(); } catch (e) { console.warn('pulizia prove', e); }
   try { giriEsportaCsv(); } catch (e) {}                               // ricrea subito i file Excel del database giri
+  try { await mondAggiornaIscritti(); } catch (e) {}                 // iscritti = chi ha almeno un GP nella stagione in corso
+  aggMostraInfo().then(i => { if (i && i.impacchettata) setTimeout(() => aggControlla(false).catch(() => {}), 4000); });
 
   // Stat gare locali
   await aggiornaStatDashboard();

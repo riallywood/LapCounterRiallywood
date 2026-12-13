@@ -41,6 +41,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onSerialData:   (cb) => ipcRenderer.on('serial:data',   (_, d) => cb(d)),
   onSerialStatus: (cb) => ipcRenderer.on('serial:status', (_, d) => cb(d)),
 
+  // Aggiornamenti automatici (ramo «aggiornamenti» su GitHub)
+  updateInfo:     () => ipcRenderer.invoke('update:info'),
+  updateCheck:    () => ipcRenderer.invoke('update:check'),
+  updateDownload: () => ipcRenderer.invoke('update:download'),
+  updateInstall:  () => ipcRenderer.invoke('update:install'),
+  updateRollback: () => ipcRenderer.invoke('update:rollback'),
+
   // Versione app
-  version: '1.0.0'
+  version: '1.1.0'
 });

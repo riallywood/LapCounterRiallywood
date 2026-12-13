@@ -357,3 +357,83 @@ ipcMain.handle('serial:saveLog', (_, { text, filename }) => {
 });
 
 app.on('before-quit', () => { try { if (serialPort && serialPort.isOpen) serialPort.close(); } catch (e) {} });
+
+// ── Aggiornamento automatico ───────────────────────────────────────────────────
+// Le nuove versioni stanno nel ramo «aggiornamenti» del repository GitHub: latest.json + il file app.asar.
+// Si scarica il nuovo app.asar accanto a quello in uso (resources\app-nuovo.bin), si controlla l'impronta SHA-256
+// e, alla chiusura dell'app, un piccolo script .cmd lo mette al posto di quello vecchio (che resta come app.asar.bak).
+const ofs = require('original-fs');                                    // fs «vero»: non tratta i file .asar come cartelle
+const crypto = require('crypto');
+const { net } = require('electron');
+const AGG_BASE = 'https://raw.githubusercontent.com/riallywood/LapCounterRiallywood/aggiornamenti/';
+const aggDir = () => process.resourcesPath;
+const aggAsar = () => path.join(aggDir(), 'app.asar');
+const aggNuovo = () => path.join(aggDir(), 'app-nuovo.bin');
+const aggBak = () => path.join(aggDir(), 'app.asar.bak');
+function aggConfronta(a, b) {                                          // 1 se a > b
+  const pa = String(a).split('.').map(n => parseInt(n, 10) || 0), pb = String(b).split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1; }
+  return 0;
+}
+function aggScrivibile() {
+  try { const t = path.join(aggDir(), '.prova-scrittura'); ofs.writeFileSync(t, 'x'); ofs.unlinkSync(t); return true; } catch (e) { return false; }
+}
+async function aggScarica(url) {
+  const r = await net.fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' da ' + url);
+  return Buffer.from(await r.arrayBuffer());
+}
+let aggPronto = null;                                                  // { versione, note } scaricato e verificato
+ipcMain.handle('update:info', () => ({
+  versione: app.getVersion(), electron: process.versions.electron, impacchettata: app.isPackaged,
+  scrivibile: app.isPackaged ? aggScrivibile() : false, precedente: app.isPackaged && ofs.existsSync(aggBak()), pronto: aggPronto
+}));
+ipcMain.handle('update:check', async () => {
+  try {
+    const info = JSON.parse((await aggScarica(AGG_BASE + 'latest.json')).toString('utf8'));
+    const nuova = aggConfronta(info.versione, app.getVersion()) > 0;
+    const elOk = !info.electron || String(info.electron).split('.')[0] === String(process.versions.electron).split('.')[0];
+    return { ok: true, attuale: app.getVersion(), ultima: info.versione, note: info.note || '', data: info.data || '', nuova, electronOk: elOk, impacchettata: app.isPackaged };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+ipcMain.handle('update:download', async () => {
+  try {
+    if (!app.isPackaged) return { ok: false, error: 'Aggiornamento possibile solo nell\'app installata (Riallywood.exe)' };
+    if (!aggScrivibile()) return { ok: false, error: 'Non posso scrivere nella cartella dell\'app (' + aggDir() + '). Sposta la cartella Riallywood fuori da «Programmi», per esempio in Documenti.' };
+    const info = JSON.parse((await aggScarica(AGG_BASE + 'latest.json')).toString('utf8'));
+    if (!(aggConfronta(info.versione, app.getVersion()) > 0)) return { ok: false, error: 'Hai già l\'ultima versione (' + app.getVersion() + ')' };
+    if (info.electron && String(info.electron).split('.')[0] !== String(process.versions.electron).split('.')[0]) return { ok: false, error: 'Questa versione richiede lo zip completo (cambia Electron).' };
+    const buf = await aggScarica(AGG_BASE + info.file);
+    const h = crypto.createHash('sha256').update(buf).digest('hex');
+    if (h !== String(info.sha256).toLowerCase()) return { ok: false, error: 'File scaricato non integro (impronta SHA-256 diversa): aggiornamento annullato.' };
+    if (info.dimensione && buf.length !== info.dimensione) return { ok: false, error: 'Dimensione del file diversa da quella attesa: aggiornamento annullato.' };
+    ofs.writeFileSync(aggNuovo(), buf);
+    aggPronto = { versione: info.versione, note: info.note || '' };
+    return { ok: true, versione: info.versione };
+  } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+});
+// script che aspetta la chiusura dell'app (pausa con «ping»: «timeout» non funziona senza console), sostituisce i file e la riapre
+function aggLanciaScript(righe) {
+  const exe = process.execPath, pid = process.pid;
+  const cmd = path.join(app.getPath('temp'), 'riallywood-aggiorna.cmd');
+  const testo = ['@echo off', 'chcp 65001 >nul', 'cd /d "' + aggDir() + '"',
+    ':attesa', 'tasklist /FI "PID eq ' + pid + '" /NH 2>nul | find /I ".exe" >nul', 'if errorlevel 1 goto chiusa', 'ping -n 2 127.0.0.1 >nul', 'goto attesa', ':chiusa',
+    'ping -n 2 127.0.0.1 >nul', ...righe, 'start "" "' + exe + '"', '(goto) 2>nul & del "%~f0"'].join('\r\n');
+  ofs.writeFileSync(cmd, testo, 'utf8');
+  const { spawn } = require('child_process');
+  spawn('cmd.exe', ['/c', cmd], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  setTimeout(() => app.quit(), 300);
+}
+// «move» riprovato più volte: Windows può tenere bloccato il file per qualche istante dopo la chiusura
+const aggMove = (da, a) => { const e = a.replace(/\W/g, ''); return ['set n=0', ':r_' + e, 'move /Y "' + da + '" "' + a + '" >nul 2>&1', 'if not errorlevel 1 goto ok_' + e,
+  'set /a n+=1', 'if %n% geq 15 goto ok_' + e, 'ping -n 2 127.0.0.1 >nul', 'goto r_' + e, ':ok_' + e]; };
+ipcMain.handle('update:install', () => {
+  if (!app.isPackaged || !ofs.existsSync(aggNuovo())) return { ok: false, error: 'Nessun aggiornamento scaricato' };
+  aggLanciaScript([...aggMove('app.asar', 'app.asar.bak'), ...aggMove('app-nuovo.bin', 'app.asar'), 'if not exist "app.asar" move /Y "app.asar.bak" "app.asar" >nul 2>&1']);   // se qualcosa va storto si rimette la versione di prima
+  return { ok: true };
+});
+ipcMain.handle('update:rollback', () => {
+  if (!app.isPackaged || !ofs.existsSync(aggBak())) return { ok: false, error: 'Nessuna versione precedente salvata' };
+  aggLanciaScript([...aggMove('app.asar', 'app-scartata.bin'), ...aggMove('app.asar.bak', 'app.asar'), 'if not exist "app.asar" move /Y "app-scartata.bin" "app.asar" >nul 2>&1']);
+  return { ok: true };
+});
