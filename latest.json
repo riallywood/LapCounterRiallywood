@@ -1,0 +1,9 @@
+{
+ "versione": "1.1.0",
+ "note": "Mondiale: più stagioni, scelta a fine gara (stagione, GP, fase, schema punti), Assegna una gara, togli i punti di una fase. Aggiornamento automatico.",
+ "file": "app-1.1.0.asar",
+ "sha256": "3050dbb2c413f55d81ebdb509bd4165730b93ee4bf0e8ec12c2c771d9889dee2",
+ "dimensione": 6633301,
+ "electron": "28.3.3",
+ "data": "2026-12-13"
+}
