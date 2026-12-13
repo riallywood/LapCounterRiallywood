@@ -45,7 +45,12 @@ Più batterie, con rotazione di corsie e punteggio per posizione. A fine gara co
 - **Classifica dopo ogni manche:** posizione (1-4), nome con il ranking globale tra parentesi, distacco dal primo in secondi. Sotto: i riquadri delle manche già giocate e il miglior giro assoluto.
 
 ### Playoff
-Tabellone a eliminazione per 6-12 piloti, con turni a tempo. I playoff creati in versioni precedenti (a giri) si aprono e continuano a funzionare.
+Tabellone a eliminazione per 6-12 piloti. Alla creazione scegli il **formato dei turni**, uguale per tutto il playoff fino alla finale (si può cambiare finché il playoff non è iniziato):
+
+- **A rotazione** (predefinito): ogni turno è una gara a rotazione di 4 manche a tempo, con distacchi.
+- **Gara secca**: ogni turno è una sola gara a **giri** (predefinito 10, valore separato dai minuti della rotazione). Partono tutti insieme dopo il conto alla rovescia 5…1; vale il tipo di «Termine gara» impostato. **Nessun sorteggio**: sei tu a mettere i 4 piloti sulle corsie, in ogni turno. Nei turni con qualificati puoi scambiare tra loro tutti e 4 i posti, ma i qualificati non tornano nel gruppo dei piloti da assegnare. La classifica del turno è l'ordine d'arrivo (giri, poi tempo). Le auto restano quelle fisse di ogni corsia.
+
+I playoff salvati in precedenza restano a rotazione.
 
 ### 24 Ore
 Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a tempo della gara a rotazione.
@@ -55,6 +60,15 @@ Squadre di 2 piloti, 4 batterie, distacchi cumulati. Usa lo stesso motore a temp
 
 ### Mondiale
 Classifica dei gran premi: contano i migliori 5 risultati.
+
+**Come si assegnano i punti.** Un GP ha due gare: **Gara 1** (di solito il torneo) e **Gara 2** (di solito il playoff, oppure una gara a squadre come la 24 Ore). A fine di ogni gara (torneo, rotazione, playoff, 24 Ore) compare «Salvare nel Mondiale?»: scegli il numero del GP, la gara (1 o 2) e lo schema, controlla i punti e togli la spunta ai piloti che non contano.
+
+- **Schemi** (modificabili in Impostazioni): *Ridotto* 8-7-6-5-4-3-2-1 (Speed Race F1), *Esteso* 25-18-15-12-10-8-6-4-2-1 (Gran Premio F1), *24 Ore* 12-8-4-1 (stessi punti ai due piloti di una squadra).
+- **Bonus miglior giro**: 3 punti (modificabili) al pilota col giro più veloce in assoluto, **solo nelle gare a torneo**, anche se è fuori dai punti.
+- **Nessuna sovrascrittura**: la gara si *aggiunge* al GP senza toccare l'altra. Se la Gara 1 o la Gara 2 di quel GP è già occupata da un'altra gara, il salvataggio è rifiutato e scegli un altro slot o GP. Salvare di nuovo la stessa gara aggiorna i suoi punti.
+- Il totale di un GP è Gara 1 + Bonus giro + Gara 2. Nell'**Excel** il foglio «Dettaglio GP» mostra le tre componenti e la somma per ogni pilota e GP.
+- La **gara singola** non propone il salvataggio nel Mondiale.
+- Una gara simulata si salva solo come test, mai in un GP reale.
 
 ### Simulazione
 Quasi ogni gara ha il tasto **Simula** (tempi casuali, per provare). **Le gare simulate non entrano nel database dei giri e non cambiano il ranking.**
@@ -133,5 +147,6 @@ tools/             script di supporto
 
 ## 11. Limiti noti
 
+- La schermata finale del torneo mostra ancora i punti «Sprint» con la scala ridotta, anche se per il Mondiale hai scelto un altro schema: fa fede il riepilogo salvato nel Mondiale.
 - Un pilota il cui ritardo accumulato supera la durata della manche non parte: il suo distacco è sottostimato.
 - Lo scarto del 30% nelle prove libere (riferimento in gara) e quello delle statistiche avanzate (migliore dello stesso pilota sulla stessa corsia) non coincidono.
