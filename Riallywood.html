@@ -4531,9 +4531,9 @@ function poRender() {
         <button class="btn btn-secondary btn-sm" onclick="poSvuota()">🧹 Svuota</button>
         <button class="btn btn-secondary btn-sm" onclick="poRitiraDialogo()" title="Un pilota si ritira prima dei playoff">🚪 Ritira pilota</button>`}
     </div>
-    <div class="po-poolbox po-ref" data-pool="1" data-drop="${iniz ? '0' : '1'}">${libero.length ? libero.map(p => {
+    <div class="po-poolbox po-ref" data-pool="1" data-drop="1">${libero.length ? libero.map(p => {
       const sel = window._poSel && window._poSel.pool && window._poSel.pid === p.id;
-      return `<div class="po-chip po-ref${sel ? ' po-sel' : ''}" data-pool="1" data-pid="${esc(p.id)}"${iniz ? '' : ' draggable="true"'}>${esc(nomePilota(p))}</div>`;
+      return `<div class="po-chip po-ref${sel ? ' po-sel' : ''}" data-pool="1" data-pid="${esc(p.id)}" draggable="true">${esc(nomePilota(p))}</div>`;
     }).join('') : '<span style="color:var(--text2);font-size:12px">Tutti i piloti sono assegnati ✓</span>'}</div>`;
   const colonne = po.turni.map((t, i) => {
     const stato = !t.attivo ? '' : t.concluso ? '<span class="badge badge-green">✓ fatto</span>' : (t.torneo ? '<span class="badge" style="background:#ffd60a33;color:#ffd60a">in corso</span>' : (corr === t ? '<span class="badge" style="background:var(--bg2);color:var(--text2)">prossimo</span>' : ''));
