@@ -1,9 +1,9 @@
 {
- "versione": "1.2.0",
- "note": "Playoff: alla creazione scegli Gara secca (a giri, 10 proposti) o A rotazione. Nella gara secca trascini i qualificati sulle corsie libere prima di ogni turno.",
- "file": "app-1.2.0.asar",
- "sha256": "e5bc837499354d65d82ae9ad1c6224226e7465cb8eec1b5f172aa5c4a7fc7c43",
- "dimensione": 6643382,
+ "versione": "1.2.1",
+ "note": "Playoff: i piloti ancora da assegnare (chi entra direttamente in un turno) si possono trascinare sulle corsie anche a playoff iniziato.",
+ "file": "app-1.2.1.asar",
+ "sha256": "346b838e5790b7dd81fad7552c35ddd0ffc7a4ddce6d342e015870b3e5594e2b",
+ "dimensione": 6643347,
  "electron": "28.3.3",
  "data": "2026-12-13"
 }
