@@ -1339,6 +1339,13 @@ tools/             script di supporto
             </div>
             <input class="form-input" id="set-giro-min" type="number" value="14" min="0" max="120" step="0.5" style="width:90px">
           </div>
+          <div class="settings-row">
+            <div class="settings-row-label">
+              <strong>Ritardo massimo di ripartenza (secondi)</strong>
+              <span>Gara a rotazione e 24 Ore (effetto elastico): chi è dietro riparte in ritardo del suo distacco, ma al massimo di questo valore. Il distacco in più è regalato e non si recupera. Predefinito 45 s</span>
+            </div>
+            <input class="form-input" id="set-rit-max" type="number" value="45" min="1" max="600" step="1" style="width:90px">
+          </div>
         </div>
 
         <div class="settings-section">
@@ -2322,6 +2329,7 @@ function applyConfig() {
   { const cr = document.getElementById('set-cartella-risultati'); if (cr) cr.value = c.cartellaRisultati || '';
     if (cr && window.electronAPI && window.electronAPI.resultsDir) window.electronAPI.resultsDir().then(d => { if (d) cr.placeholder = 'Predefinita: ' + d; }).catch(() => {}); }
   { const g = document.getElementById('set-giro-min'); if (g) g.value = (c.giroMinimo === undefined || c.giroMinimo === null) ? 14 : c.giroMinimo; }
+  { const g = document.getElementById('set-rit-max'); if (g) g.value = ritMaxSec(); }
   { const f = document.getElementById('set-fanfara'), r = document.getElementById('set-rumore'), v = document.getElementById('set-effetti-vol');
     if (f) f.checked = c.fanfara !== false; if (r) r.checked = !!c.rumoreAuto;
     if (v) v.value = (c.effettiVol === undefined || c.effettiVol === null) ? 70 : c.effettiVol; }
@@ -2373,6 +2381,7 @@ async function saveSettings() {
     cartellaRisultati: (document.getElementById('set-cartella-risultati') || {}).value || '',
     voceCorsa:  !!(document.getElementById('set-voce-corsa')  || {checked:true}).checked,
     voceTorneo: !!(document.getElementById('set-voce-torneo') || {checked:true}).checked,
+    ritMax: (() => { const v = parseFloat(String((document.getElementById('set-rit-max') || { value: '45' }).value).replace(',', '.')); return (isFinite(v) && v >= 1 && v <= 600) ? v : 45; })(),
     giroMinimo: (() => { const v = parseFloat(String((document.getElementById('set-giro-min') || { value: '14' }).value).replace(',', '.')); return (isFinite(v) && v >= 0) ? v : 14; })(),
     voceMeta:   !!(document.getElementById('set-voce-meta')   || {checked:true}).checked,
     voceVince:  !!(document.getElementById('set-voce-vince')  || {checked:true}).checked,
@@ -4056,7 +4065,8 @@ function rotProssimaBatteria(torneo) {
 }
 const rotTempo = t => !!t && t.modalita === 'rotazione' && t.tipo === 'tempo';     // gara a rotazione a tempo (le manche durano N minuti, distacchi in secondi)
 const rotReale = r => r.distacco != null ? r.distacco : (r.totalTime || 0) + (r.ritardo || 0);
-const rotOrdina = rows => [...rows].sort((a, b) => (a.distacco != null && b.distacco != null)
+const rotOrdina = rows => rows.length && rows.every(r => r.pista) ? [...rows].sort((a, b) => ((b.giri || 0) - (a.giri || 0)) || ((a.arrivo ?? 1e15) - (b.arrivo ?? 1e15)))   // ultima manche a tempo: ordine in pista
+  : [...rows].sort((a, b) => (a.distacco != null && b.distacco != null)
   ? ((a.distacco - b.distacco) || ((b.giri || 0) - (a.giri || 0)))      // a tempo: vale il distacco (già comprende giri di ritardo e partenze scaglionate)
   : (((b.giri || 0) - (a.giri || 0)) || (rotReale(a) - rotReale(b))));
 const rotMinTxt = m => String(Math.round(m * 10) / 10).replace('.', ',') + ' min';
@@ -4068,13 +4078,13 @@ function rotRitardi(torneo, bi) {
   const prev = bi > 0 ? torneo.risultati['b' + (bi - 1)] : null;
   if (!prev || !prev.classifica || !prev.classifica.length) return out;
   if (prev.classifica.some(r => r.distacco != null)) {                       // a tempo: il distacco misurato è già il ritardo di partenza
-    prev.classifica.forEach(r => { if (r.pilota) out[r.pilota.id] = Math.max(0, r.distacco || 0); });
+    prev.classifica.forEach(r => { if (r.pilota) out[r.pilota.id] = Math.min(ritMaxSec() * 1000, Math.max(0, r.distacco || 0)); });
     return out;
   }
   const ord = rotOrdina(prev.classifica.filter(r => r.totalTime > 0));
   if (!ord.length) return out;
   const lead = rotReale(ord[0]);
-  ord.forEach(r => { if (r.pilota) out[r.pilota.id] = Math.max(0, rotReale(r) - lead); });
+  ord.forEach(r => { if (r.pilota) out[r.pilota.id] = Math.min(ritMaxSec() * 1000, Math.max(0, rotReale(r) - lead)); });
   return out;
 }
 
@@ -4115,7 +4125,8 @@ function rotAvviaTempo(torneo, bi, simula, autoPerCorsia) {
   o24Live(G, bi, !!simula, simula ? 10 : 1);
 }
 function rotRisultatoTempo(torneo, bi, bat, T, x, G) {
-  const ord = bat.righe.slice().sort((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri));
+  const ultima = bi + 1 >= torneo.batterie;                                 // ultima manche: effetto elastico, vince chi taglia per primo con più giri
+  const ord = bat.righe.slice().sort(ultima ? o24OrdinePista : ((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri)));
   const somma = a => a.reduce((s, y) => s + y, 0);
   return {
     id: 'gara-' + Date.now(), data: torneo.creato || new Date().toISOString(), tipo: 'tempo', valore: torneo.valore, simulata: !!x.simula,
@@ -4126,7 +4137,7 @@ function rotRisultatoTempo(torneo, bi, bat, T, x, G) {
         pilota: { id: p.id, nome: p.Nome, cognome: p.Cognome, nick: p.Nickname, ...(isDefaultPilota(p) ? { default: true } : {}) },
         auto: a ? { id: a.id, nome: a.Auto || a.Marca || '', categoria: a.Categoria || '', classe: a.Classe || '', tr: a.TR || '', magnete: !!a.Magnet } : null,
         giri: r.giri, totalTime: somma(r.laps), ritardo: r.ritardo, bestLap: r.bestLap, avgLap: r.avg, laps: r.laps,
-        distacco: r.gapMs != null ? r.gapMs : 0, giriRit: r.giriRit || 0, stimato: !!r.stimato,
+        distacco: r.gapMs != null ? r.gapMs : 0, giriRit: r.giriRit || 0, stimato: !!r.stimato, arrivo: r.arrFinale, ...(ultima ? { pista: true } : {}),
         ...((r.corr && r.corr.length) ? { correzioni: r.corr.map(c => ({ tipo: c })) } : {}) };
     })
   };
@@ -7573,7 +7584,7 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
 //  Nella batteria dopo parte subito la squadra in testa (colore + bip), le altre dopo il loro distacco in secondi.
 //  I distacchi NON si sommano: sono misurati su un orologio unico, quindi contengono già le partenze scaglionate.
 //  Dal 17 dic 2026: i giri mancanti si stimano con il giro MEDIANO (le uscite di pista non gonfiano la stima), il ritardo di
-//  ripartenza è al massimo O24_RIT_MAX (l'eccedenza è regalata e non si recupera) e vince chi, nell'ultima batteria, taglia
+//  ripartenza è al massimo ritMaxSec() (Impostazioni, predefinito 45 s; l'eccedenza è regalata e non si recupera) e vince chi, nell'ultima batteria, taglia
 //  per primo il traguardo con più giri (effetto elastico: l'ordine in pista dell'ultima batteria è la classifica finale).
 // ═══════════════════════════════════════════════════════════════════════════
 const O24 = { G: null, live: null };
@@ -7589,12 +7600,23 @@ function o24Corsie(G) { return [...new Set(G.squadre.map(s => s.corsia0))].sort(
 function o24CorsiaIdx(G, ti, bi) { if (G.corsiaFn) return G.corsiaFn(ti, bi); const u = o24Corsie(G), pos = u.indexOf(G.squadre[ti].corsia0); return u[(pos + bi) % u.length]; }
 function o24Pilota(G, ti, bi) { return bi % 2 === 0 ? G.squadre[ti].a : G.squadre[ti].b; }
 // ritardi di partenza (ms) della batteria bi = distacchi misurati a fine della precedente; batteria 1: partono tutti insieme
-const O24_RIT_MAX = 45000;                                   // 24 Ore: ritardo di ripartenza massimo (ms); oltre, il tempo è regalato
+// ritardo di ripartenza massimo (Impostazioni, predefinito 45 s), per rotazione e 24 Ore: oltre, il tempo è regalato
+function ritMaxSec() { const v = parseFloat(STATE.config && STATE.config.ritMax); return (isFinite(v) && v >= 1 && v <= 600) ? v : 45; }
 function o24Ritardi(G, bi) {
-  const prev = bi > 0 ? G.batterie[bi - 1] : null, max = G.ext ? Infinity : O24_RIT_MAX;
+  const prev = bi > 0 ? G.batterie[bi - 1] : null, max = ritMaxSec() * 1000;
   return G.squadre.map((_, ti) => { const r = prev && prev.righe.find(x => x.ti === ti); return r && r.gapMs > 0 ? Math.min(r.gapMs, max) : 0; });
 }
 // giro mediano di un pilota in una batteria (escluso il primo giro, partenza da fermo): un'uscita di pista non sposta la stima
+// giri del leader a fine delle batterie già giocate: base del contagiri di tutti nella batteria bi (effetto elastico)
+function o24GiriBase(G, bi) {
+  let base = 0;
+  (G.batterie || []).slice(0, bi).forEach(b => {
+    const righe = (b.righe || []).filter(r => r.gapMs != null); if (!righe.length) return;
+    const lead = righe.slice().sort((x, y) => (x.gapMs - y.gapMs) || ((y.giri || 0) - (x.giri || 0)))[0];
+    base += lead.giri || 0;
+  });
+  return base;
+}
 function o24MedianaGiro(laps, fallback) {
   const l = (laps || []).filter(t => t > 0);
   if (!l.length) return fallback > 0 ? fallback : null;
@@ -7756,7 +7778,7 @@ function o24FinaleHtml(G) {
       <td style="font-weight:800;color:#ffe066">${r.pos === 1 ? 'LEADER' : (G.batterie.length >= G.nBatterie ? o24DistaccoPista({ giri: r.giriUlt, arrFinale: r.arrFinale }, { giri: cl[0].giriUlt, arrFinale: cl[0].arrFinale }) : '+' + o24Sec(r.gapMs) + ' s' + (r.giriRit ? ' (' + r.giriRit + ' g)' : ''))}</td><td>${r.best ? fmtGiro(r.best) : '—'}</td>
       <td style="font-size:.85rem;color:var(--text2)">${r.gaps.map(g => g === 0 ? '0' : o24Sec(g)).join(' · ')}</td></tr>`).join('')}
     </tbody></table></div>
-    <div style="margin-top:8px;font-size:12px;color:var(--text2)">Effetto elastico: a ogni batteria chi è dietro riparte in ritardo del suo distacco (al massimo ${O24_RIT_MAX / 1000} s: il resto è regalato). Vince chi, allo scadere dell'ultima batteria, taglia per primo il traguardo con più giri. I giri percorsi in totale sono solo informativi.</div></div>${o24StoricoBatterieHtml(G)}`;
+    <div style="margin-top:8px;font-size:12px;color:var(--text2)">Effetto elastico: a ogni batteria chi è dietro riparte in ritardo del suo distacco (al massimo ${ritMaxSec()} s: il resto è regalato). Vince chi, allo scadere dell'ultima batteria, taglia per primo il traguardo con più giri. I giri percorsi in totale sono solo informativi.</div></div>${o24StoricoBatterieHtml(G)}`;
 }
 async function o24Abbandona() {
   const G = O24.G; if (!G) return;
@@ -7854,8 +7876,8 @@ function o24Live(G, bi, simula, veloc) {
     const li = o24CorsiaIdx(G, ti, bi);
     return { ti, sq, li, lane: LANES[li], pil: o24Pilota(G, ti, bi), auto: o24AutoLane(G, li), r: rit[ti] || 0, laps: [], arr: [], finito: false, stimato: false, giroDS: undefined, extraMs: 0, ric: 0, corr: [] };
   });
-  const giriPrima = {};                                                  // giri delle batterie/manche già confermate, per squadra
-  G.batterie.slice(0, bi).forEach(b => (b.righe || []).forEach(r => { giriPrima[r.ti] = (giriPrima[r.ti] || 0) + (r.giri || 0); }));
+  // contagiri dalla 2ª batteria/manche: TUTTI partono dai giri totali del leader (il distacco è già nella partenza ritardata)
+  const giriBase = o24GiriBase(G, bi);
   const st = { t0: 0, avviata: false, sirena: false, dl: null, conclusa: false, tick: null, scartati: 0, anticipi: 0, mancanti: 0, ric: 0, cues: [], ci: 0, sim: [], fineTimer: null,
     pausa: { attiva: false, inizio: 0, totale: 0, elenco: [] } };
   // orologio della batteria (ms dal VIA): in pausa resta fermo; alla ripresa t0 si sposta della durata della pausa
@@ -7924,7 +7946,7 @@ function o24Live(G, bi, simula, veloc) {
       else if (k === 0) { stato = 'LEADER'; col = '#ffe066'; }
       else { stato = '+' + o24Sec(d.gap[i] || 0) + (giriRit > 0 ? ' · ' + giriRit + 'g' : ''); col = giriRit > 0 ? '#ff8888' : '#fff'; }
       set('pos', String(k + 1));
-      if (bi > 0) { set('gi', String((giriPrima[t.ti] || 0) + t.laps.length)); set('gb', 'batt. ' + t.laps.length); }
+      if (bi > 0) { set('gi', String(giriBase + t.laps.length)); set('gb', 'batt. ' + t.laps.length); }
       else set('gi', t.laps.length ? String(t.laps.length) : '–');
       set('ul', t.laps.length ? fmtGiro(t.laps[t.laps.length - 1]) : '—');
       set('mg', t.laps.length ? fmtGiro(Math.min(...t.laps)) : '—');
@@ -8141,11 +8163,11 @@ function o24Live(G, bi, simula, veloc) {
     setTimeout(() => o24Live(G, bi, simula, veloc), 50);
   }
   function riepilogo(bat) {
-    const ultima = !G.ext && bi + 1 >= G.nBatterie;
+    const ultima = bi + 1 >= G.nBatterie;                                         // ultima batteria/manche: ordine in pista
     const ord = ultima ? bat.righe.slice().sort(o24OrdinePista)                       // ultima batteria: vince chi taglia per primo il traguardo con più giri
       : bat.righe.slice().sort((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri));
-    const prossime = (ultima || G.ext) ? null : o24Ritardi({ ...G, batterie: G.batterie.concat([bat]) }, bi + 1);
-    const tot = r => (giriPrima[r.ti] || 0) + r.giri;
+    const prossime = ultima ? null : o24Ritardi({ ...G, batterie: G.batterie.concat([bat]) }, bi + 1);
+    const tot = r => giriBase + r.giri;
     const etich = G.ext ? 'MANCHE' : 'BATTERIA';
     ov.innerHTML = `<div style="flex:1;min-height:0;overflow:auto;padding:6px 8px;font-family:Arial,sans-serif">
       <div style="font-size:clamp(1.1rem,2.6vw,1.9rem);font-weight:900;color:#e87820;letter-spacing:2px;margin-bottom:8px">${ultima ? '🏁 GARA CONCLUSA — CLASSIFICA' : '🏁 FINE ' + etich + ' ' + (bi + 1) + ' — DISTACCHI'}${simula ? ' · 🧪 prova' : ''}</div>
@@ -8153,7 +8175,7 @@ function o24Live(G, bi, simula, veloc) {
       ${ord.map((r, k) => { const l = LANES[r.li], rip = prossime ? prossime[r.ti] : 0, gift = prossime && r.gapMs > rip; return `<tr style="background:${l.color}26;border-top:2px solid ${l.color}"><td style="padding:6px;font-weight:900">${k + 1}</td>${G.ext ? '' : `<td style="font-weight:800">${esc(r.squadra)}</td>`}<td>${esc(nomePilota(r.pilota))}</td>
         <td style="color:${l.color};font-weight:800">${esc(o24LaneNome(r.li))}</td><td>${r.giri}</td>${bi > 0 ? `<td style="font-weight:800">${tot(r)}</td>` : ''}<td>${r.avg ? fmtGiro(r.avg) : '—'}</td>
         <td style="font-weight:900;color:#ffe066">${k === 0 ? 'LEADER' : (ultima ? (r.giri < ord[0].giri ? '−' + (ord[0].giri - r.giri) + ' ' + (ord[0].giri - r.giri === 1 ? 'giro' : 'giri') : '+' + o24Sec(Math.max(0, (r.arrFinale || 0) - (ord[0].arrFinale || 0))) + ' s') : '+' + o24Sec(r.gapMs) + ' s' + (r.giriRit ? ' (' + r.giriRit + ' ' + (r.giriRit === 1 ? 'giro' : 'giri') + ')' : ''))}${r.stimato ? ' ~' : ''}</td>
-        ${prossime ? `<td style="color:#6be28f">${rip ? '+' + o24Sec(rip) + ' s' + (gift ? ' <small style="color:#ffb347">(max ' + (O24_RIT_MAX / 1000) + ' s)</small>' : '') : 'subito'}</td>` : ''}</tr>`; }).join('')}</tbody></table>
+        ${prossime ? `<td style="color:#6be28f">${rip ? '+' + o24Sec(rip) + ' s' + (gift ? ' <small style="color:#ffb347">(max ' + ritMaxSec() + ' s)</small>' : '') : 'subito'}</td>` : ''}</tr>`; }).join('')}</tbody></table>
       ${bat.righe.some(r => r.stimato) ? '<div style="color:#ffb347;font-size:.85rem;margin-top:6px">~ giro non chiuso: tempo stimato col giro mediano del pilota</div>' : ''}
       ${bat.pause ? `<div style="color:#ffe066;font-size:.85rem;margin-top:6px">⏸ ${bat.pause.length} pausa/e, ${o24Sec(bat.pause.reduce((s, x) => s + x.durataMs, 0))} s in totale (non conteggiate)</div>` : ''}
       <div style="margin-top:10px;color:#ccc;font-size:.95rem">La ${G.ext ? 'manche' : 'batteria'} vale solo dopo «Conferma e prosegui». Se c'è stato un incidente il giudice può farla rigiocare.</div>
