@@ -1,6 +1,6 @@
 {
   "name": "riallywood-desktop",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Riallywood Slot Car Championship Manager",
   "main": "src/main/main.js",
   "scripts": {
