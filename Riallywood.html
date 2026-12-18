@@ -1339,6 +1339,13 @@ tools/             script di supporto
             </div>
             <input class="form-input" id="set-giro-min" type="number" value="14" min="0" max="120" step="0.5" style="width:90px">
           </div>
+          <div class="settings-row">
+            <div class="settings-row-label">
+              <strong>Ritardo massimo di ripartenza (secondi)</strong>
+              <span>Gara a rotazione e 24 Ore (effetto elastico): chi è dietro riparte in ritardo del suo distacco, ma al massimo di questo valore. Il distacco in più è regalato e non si recupera. Predefinito 45 s</span>
+            </div>
+            <input class="form-input" id="set-rit-max" type="number" value="45" min="1" max="600" step="1" style="width:90px">
+          </div>
         </div>
 
         <div class="settings-section">
@@ -1515,13 +1522,13 @@ tools/             script di supporto
           <div class="settings-row">
             <div class="settings-row-label">
               <strong>Nomi corsie</strong>
-              <span>I nomi delle 4 corsie della tua pista</span>
+              <span>I nomi delle 4 corsie della tua pista. Togli la spunta «attiva» a una corsia che non c'è o non funziona: le gare useranno solo le corsie attive (almeno 2) e i passaggi sulle corsie spente vengono ignorati.</span>
             </div>
             <div style="display:flex;gap:8px">
-              <input class="form-input" id="lane-0" placeholder="Rossa" value="Rossa" style="width:90px">
-              <input class="form-input" id="lane-1" placeholder="Bianca" value="Bianca" style="width:90px">
-              <input class="form-input" id="lane-2" placeholder="Blu" value="Blu" style="width:90px">
-              <input class="form-input" id="lane-3" placeholder="Gialla" value="Gialla" style="width:90px">
+              <label style="display:flex;flex-direction:column;align-items:center;gap:3px"><input class="form-input" id="lane-0" placeholder="Rossa" value="Rossa" style="width:90px"><span style="font-size:11px;white-space:nowrap"><input type="checkbox" id="lane-on-0" checked> attiva</span></label>
+              <label style="display:flex;flex-direction:column;align-items:center;gap:3px"><input class="form-input" id="lane-1" placeholder="Bianca" value="Bianca" style="width:90px"><span style="font-size:11px;white-space:nowrap"><input type="checkbox" id="lane-on-1" checked> attiva</span></label>
+              <label style="display:flex;flex-direction:column;align-items:center;gap:3px"><input class="form-input" id="lane-2" placeholder="Blu" value="Blu" style="width:90px"><span style="font-size:11px;white-space:nowrap"><input type="checkbox" id="lane-on-2" checked> attiva</span></label>
+              <label style="display:flex;flex-direction:column;align-items:center;gap:3px"><input class="form-input" id="lane-3" placeholder="Gialla" value="Gialla" style="width:90px"><span style="font-size:11px;white-space:nowrap"><input type="checkbox" id="lane-on-3" checked> attiva</span></label>
             </div>
           </div>
         </div>
@@ -1738,6 +1745,13 @@ const LANES = [
   { id: 'blu',    label: 'Blu',    color: '#2255cc' },
   { id: 'gialla', label: 'Gialla', color: '#ffd60a' }
 ];
+// corsie attive (Impostazioni → Corsie): indici in LANES; sempre almeno 2, altrimenti tutte e 4
+function corsieAttive() {
+  const a = (typeof STATE !== 'undefined' && STATE.config && STATE.config.laneAttive) || null;
+  const v = [0, 1, 2, 3].filter(i => !(a && a[i] === false));
+  return v.length >= 2 ? v : [0, 1, 2, 3];
+}
+const corsiaAttiva = i => corsieAttive().includes(i);
 
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2312,9 +2326,11 @@ function applyConfig() {
       if (el) el.value = name;
     });
   }
+  [0, 1, 2, 3].forEach(i => { const e = document.getElementById('lane-on-' + i); if (e) e.checked = !(c.laneAttive && c.laneAttive[i] === false); });
   { const cr = document.getElementById('set-cartella-risultati'); if (cr) cr.value = c.cartellaRisultati || '';
     if (cr && window.electronAPI && window.electronAPI.resultsDir) window.electronAPI.resultsDir().then(d => { if (d) cr.placeholder = 'Predefinita: ' + d; }).catch(() => {}); }
   { const g = document.getElementById('set-giro-min'); if (g) g.value = (c.giroMinimo === undefined || c.giroMinimo === null) ? 14 : c.giroMinimo; }
+  { const g = document.getElementById('set-rit-max'); if (g) g.value = ritMaxSec(); }
   { const f = document.getElementById('set-fanfara'), r = document.getElementById('set-rumore'), v = document.getElementById('set-effetti-vol');
     if (f) f.checked = c.fanfara !== false; if (r) r.checked = !!c.rumoreAuto;
     if (v) v.value = (c.effettiVol === undefined || c.effettiVol === null) ? 70 : c.effettiVol; }
@@ -2361,10 +2377,12 @@ async function saveSettings() {
     basePiloti:  document.getElementById('set-base-piloti').value.trim(),
     tablePiloti: document.getElementById('set-table-piloti').value.trim() || 'Piloti',
     lanes: [0,1,2,3].map(i => document.getElementById('lane-' + i).value.trim() || LANES[i].label),
+    laneAttive: (() => { const a = [0,1,2,3].map(i => { const e = document.getElementById('lane-on-' + i); return e ? !!e.checked : true; }); return a.filter(Boolean).length >= 2 ? a : [true, true, true, true]; })(),
     termineGara: (document.querySelector('input[name="set-termine"]:checked') || {}).value || 'bandiera',
     cartellaRisultati: (document.getElementById('set-cartella-risultati') || {}).value || '',
     voceCorsa:  !!(document.getElementById('set-voce-corsa')  || {checked:true}).checked,
     voceTorneo: !!(document.getElementById('set-voce-torneo') || {checked:true}).checked,
+    ritMax: (() => { const v = parseFloat(String((document.getElementById('set-rit-max') || { value: '45' }).value).replace(',', '.')); return (isFinite(v) && v >= 1 && v <= 600) ? v : 45; })(),
     giroMinimo: (() => { const v = parseFloat(String((document.getElementById('set-giro-min') || { value: '14' }).value).replace(',', '.')); return (isFinite(v) && v >= 0) ? v : 14; })(),
     voceMeta:   !!(document.getElementById('set-voce-meta')   || {checked:true}).checked,
     voceVince:  !!(document.getElementById('set-voce-vince')  || {checked:true}).checked,
@@ -2815,10 +2833,11 @@ function initGaraSingola() {
   const defaultAuto   = DEFAULT_AUTO;
 
   container.innerHTML = filtroMondialeHTML('sel') + `<div style="display:flex;align-items:center;gap:14px;padding:0 0 2px;font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px"><div style="width:12px"></div><div style="width:70px"></div><div style="flex:1">👤 Piloti</div><div style="flex:1">🏎 Auto</div><div style="width:68px"></div></div>` + LANES.map((lane, i) => {
-    const defPilota = (esiste(lastSetup[`pilota-${i}`], STATE.piloti) && lastSetup[`pilota-${i}`]) || defaultPiloti[i]?.id || '';
+    const att = corsiaAttiva(i);                                         // corsia spenta in Impostazioni: riga nascosta e senza pilota
+    const defPilota = att ? ((esiste(lastSetup[`pilota-${i}`], STATE.piloti) && lastSetup[`pilota-${i}`]) || defaultPiloti[i]?.id || '') : '';
     const defAuto   = (esiste(lastSetup[`auto-${i}`], STATE.auto) && lastSetup[`auto-${i}`]) || defaultAuto[i]?.id || '';
     return `
-    <div style="display:flex;align-items:center;gap:14px;padding:6px 0;border-bottom:1px solid var(--border)">
+    <div style="display:${att ? 'flex' : 'none'};align-items:center;gap:14px;padding:6px 0;border-bottom:1px solid var(--border)">
       <div style="width:12px;height:12px;border-radius:50%;background:${lane.color};flex-shrink:0"></div>
       <div style="font-weight:700;width:70px;color:${lane.color}">${laneNames[i] || lane.label}</div>
       <div style="flex:1">
@@ -2857,7 +2876,7 @@ function gsAggiornaPiloti() {
 function openModalAvvioGara() {
   const laneNames = STATE.config.lanes || LANES.map(l => l.label);
   const setup = LANES.map((lane, i) => ({
-    pilotaId: document.getElementById(`gs-pilota-${i}`)?.value,
+    pilotaId: corsiaAttiva(i) ? document.getElementById(`gs-pilota-${i}`)?.value : '',
   }));
   if (!setup.some(s => s.pilotaId)) {
     toast('Seleziona almeno un pilota', 'error');
@@ -2871,9 +2890,9 @@ async function avviaGaraSingola(simula = true) {
   const setup = LANES.map((lane, i) => ({
     lane,
     laneName: laneNames[i],
-    pilotaId: document.getElementById(`gs-pilota-${i}`)?.value,
+    pilotaId: corsiaAttiva(i) ? document.getElementById(`gs-pilota-${i}`)?.value : '',
     autoId:   document.getElementById(`gs-auto-${i}`)?.value,
-    pilota:   STATE.piloti.find(p => p.id === document.getElementById(`gs-pilota-${i}`)?.value),
+    pilota:   corsiaAttiva(i) ? STATE.piloti.find(p => p.id === document.getElementById(`gs-pilota-${i}`)?.value) : null,
     auto:     STATE.auto.find(a => a.id === document.getElementById(`gs-auto-${i}`)?.value)
   }));
 
@@ -2969,46 +2988,50 @@ function contaPilotiTorneo() {
 }
 
 // ─── Genera schedule rotazione corsie (adattato da slotcarrace) ─────────────
-function generateScheduleTorneo(piloti) {
-  const n = piloti.length;
+// Torneo a batterie: n piloti (4-12), K corsie attive (2-4). Ogni pilota corre K volte, una su ogni corsia attiva;
+// le batterie sono n, con K piloti ciascuna (chi non è in una batteria riposa).
+function generateScheduleTorneo(piloti, corsie) {
+  const n = piloti.length, CL = (corsie && corsie.length >= 2) ? corsie.slice() : corsieAttive(), K = CL.length;
   if (n < 4 || n > 12) return null;
   let best = null, bestViolations = Infinity;
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const gpSlots    = Array.from({ length: n }, () => Array(4).fill(null));
+  const passo = K >= 4 ? 3 : K;                                     // con 4 corsie resta lo schema di prima
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const gpSlots    = Array.from({ length: n }, () => Array(K).fill(null));
     const playerGPs  = Array.from({ length: n }, () => []);
-    const playerLanes= Array.from({ length: n }, () => []);
     const shuffled   = [...Array(n).keys()].sort(() => Math.random() - 0.5);
     const laneOrders = shuffled.map(() => {
-      const l = [0,1,2,3];
-      for (let i = 3; i > 0; i--) {
+      const l = [...Array(K).keys()];
+      for (let i = K - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i+1));
         [l[i], l[j]] = [l[j], l[i]];
       }
       return l;
     });
+    const ordineP = attempt === 0 ? [...Array(n).keys()] : shuffled;
     let valid = true;
-    for (let p = 0; p < n; p++) {
+    for (const p of ordineP) {
       const lo = laneOrders[p];
       let assigned = 0;
-      for (let t = 0; t < n && assigned < 4; t++) {
-        const gp = (p*3 + t) % n, lane = lo[assigned];
+      for (let t = 0; t < n && assigned < K; t++) {
+        const gp = (p*passo + t) % n, lane = lo[assigned];
         if (gpSlots[gp][lane] === null && !playerGPs[p].includes(gp)) {
-          gpSlots[gp][lane] = p; playerGPs[p].push(gp); playerLanes[p].push(lane); assigned++;
+          gpSlots[gp][lane] = p; playerGPs[p].push(gp); assigned++;
         }
       }
-      for (let gp = 0; gp < n && assigned < 4; gp++) {
+      for (let gp = 0; gp < n && assigned < K; gp++) {
         const lane = lo[assigned];
         if (gpSlots[gp][lane] === null && !playerGPs[p].includes(gp)) {
-          gpSlots[gp][lane] = p; playerGPs[p].push(gp); playerLanes[p].push(lane); assigned++;
+          gpSlots[gp][lane] = p; playerGPs[p].push(gp); assigned++;
         }
       }
-      if (assigned < 4) { valid = false; break; }
+      if (assigned < K) { valid = false; break; }
     }
     if (!valid) continue;
     let violations = 0;
     const enc = {};
     for (let gp = 0; gp < n; gp++) {
       const racers = gpSlots[gp].filter(x => x !== null);
+      if (racers.length < 2) violations += 5;                       // una batteria con un pilota solo non è una gara
       for (let a = 0; a < racers.length; a++) for (let b = a+1; b < racers.length; b++) {
         const key = [racers[a], racers[b]].sort().join('-');
         enc[key] = (enc[key]||0) + 1;
@@ -3025,8 +3048,8 @@ function generateScheduleTorneo(piloti) {
     id: i,
     label: `Batteria ${i+1}`,
     // racers: [{ playerIdx, lane }] — solo quelli assegnati (playerIdx può essere 0, usare !== null)
-    racers: slots.map((playerIdx, li) => ({ playerIdx, lane: LANES[li] })).filter(r => r.playerIdx !== null)
-  }));
+    racers: slots.map((playerIdx, k) => ({ playerIdx, lane: LANES[CL[k]] })).filter(r => r.playerIdx !== null)
+  })).filter(b => b.racers.length);
 }
 
 // Gara a rotazione: 4 piloti, ognuno corre una volta su ogni corsia (quadrato latino)
@@ -3087,6 +3110,7 @@ async function creaTorneo() {
     .map(cb => STATE.piloti.find(p => p.id === cb.value)).filter(Boolean);
 
   const rot = window._mtModo === 'rotazione';
+  if (rot && corsieAttive().length < 4) { toast('Con meno di 4 corsie attive la gara a rotazione e i playoff non sono ancora disponibili: manca la regola del ritardo di partenza per chi riposa. Riattiva le 4 corsie in Impostazioni', 'error'); return; }
   if (rot ? pilotiSelezionati.length !== 4 : (pilotiSelezionati.length < 4 || pilotiSelezionati.length > 12)) {
     toast(rot ? 'La gara a rotazione richiede esattamente 4 piloti' : 'Il torneo richiede da 4 a 12 piloti', 'error');
     return;
@@ -4042,7 +4066,8 @@ function rotProssimaBatteria(torneo) {
 }
 const rotTempo = t => !!t && t.modalita === 'rotazione' && t.tipo === 'tempo';     // gara a rotazione a tempo (le manche durano N minuti, distacchi in secondi)
 const rotReale = r => r.distacco != null ? r.distacco : (r.totalTime || 0) + (r.ritardo || 0);
-const rotOrdina = rows => [...rows].sort((a, b) => (a.distacco != null && b.distacco != null)
+const rotOrdina = rows => rows.length && rows.every(r => r.pista) ? [...rows].sort((a, b) => ((b.giri || 0) - (a.giri || 0)) || ((a.arrivo ?? 1e15) - (b.arrivo ?? 1e15)))   // ultima manche a tempo: ordine in pista
+  : [...rows].sort((a, b) => (a.distacco != null && b.distacco != null)
   ? ((a.distacco - b.distacco) || ((b.giri || 0) - (a.giri || 0)))      // a tempo: vale il distacco (già comprende giri di ritardo e partenze scaglionate)
   : (((b.giri || 0) - (a.giri || 0)) || (rotReale(a) - rotReale(b))));
 const rotMinTxt = m => String(Math.round(m * 10) / 10).replace('.', ',') + ' min';
@@ -4054,13 +4079,13 @@ function rotRitardi(torneo, bi) {
   const prev = bi > 0 ? torneo.risultati['b' + (bi - 1)] : null;
   if (!prev || !prev.classifica || !prev.classifica.length) return out;
   if (prev.classifica.some(r => r.distacco != null)) {                       // a tempo: il distacco misurato è già il ritardo di partenza
-    prev.classifica.forEach(r => { if (r.pilota) out[r.pilota.id] = Math.max(0, r.distacco || 0); });
+    prev.classifica.forEach(r => { if (r.pilota) out[r.pilota.id] = Math.min(ritMaxSec() * 1000, Math.max(0, r.distacco || 0)); });
     return out;
   }
   const ord = rotOrdina(prev.classifica.filter(r => r.totalTime > 0));
   if (!ord.length) return out;
   const lead = rotReale(ord[0]);
-  ord.forEach(r => { if (r.pilota) out[r.pilota.id] = Math.max(0, rotReale(r) - lead); });
+  ord.forEach(r => { if (r.pilota) out[r.pilota.id] = Math.min(ritMaxSec() * 1000, Math.max(0, rotReale(r) - lead)); });
   return out;
 }
 
@@ -4076,7 +4101,7 @@ function rotAvviaTempo(torneo, bi, simula, autoPerCorsia) {
     corsiaFn: (ti, b) => laneIdx(b, ti) };
   for (let k = 0; k < bi; k++) {                                              // distacchi delle manche precedenti = ritardi di partenza
     const res = torneo.risultati['b' + k];
-    G.batterie.push({ righe: torneo.piloti.map((p, ti) => { const row = ((res && res.classifica) || []).find(x => x.pilota && x.pilota.id === p.id); return { ti, gapMs: row ? (row.distacco || 0) : 0 }; }) });
+    G.batterie.push({ righe: torneo.piloti.map((p, ti) => { const row = ((res && res.classifica) || []).find(x => x.pilota && x.pilota.id === p.id); return { ti, gapMs: row ? (row.distacco || 0) : 0, giri: row ? (row.giri || 0) : 0 }; }) });
   }
   const tornaPagina = () => { renderTorneoAttivo(torneo); showPage(pageDiTorneo(torneo)); };
   G.ext = {
@@ -4101,7 +4126,8 @@ function rotAvviaTempo(torneo, bi, simula, autoPerCorsia) {
   o24Live(G, bi, !!simula, simula ? 10 : 1);
 }
 function rotRisultatoTempo(torneo, bi, bat, T, x, G) {
-  const ord = bat.righe.slice().sort((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri));
+  const ultima = bi + 1 >= torneo.batterie;                                 // ultima manche: effetto elastico, vince chi taglia per primo con più giri
+  const ord = bat.righe.slice().sort(ultima ? o24OrdinePista : ((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri)));
   const somma = a => a.reduce((s, y) => s + y, 0);
   return {
     id: 'gara-' + Date.now(), data: torneo.creato || new Date().toISOString(), tipo: 'tempo', valore: torneo.valore, simulata: !!x.simula,
@@ -4112,7 +4138,7 @@ function rotRisultatoTempo(torneo, bi, bat, T, x, G) {
         pilota: { id: p.id, nome: p.Nome, cognome: p.Cognome, nick: p.Nickname, ...(isDefaultPilota(p) ? { default: true } : {}) },
         auto: a ? { id: a.id, nome: a.Auto || a.Marca || '', categoria: a.Categoria || '', classe: a.Classe || '', tr: a.TR || '', magnete: !!a.Magnet } : null,
         giri: r.giri, totalTime: somma(r.laps), ritardo: r.ritardo, bestLap: r.bestLap, avgLap: r.avg, laps: r.laps,
-        distacco: r.gapMs != null ? r.gapMs : 0, giriRit: r.giriRit || 0, stimato: !!r.stimato,
+        distacco: r.gapMs != null ? r.gapMs : 0, giriRit: r.giriRit || 0, stimato: !!r.stimato, arrivo: r.arrFinale, ...(ultima ? { pista: true } : {}),
         ...((r.corr && r.corr.length) ? { correzioni: r.corr.map(c => ({ tipo: c })) } : {}) };
     })
   };
@@ -4602,6 +4628,7 @@ function poCreaTorneoTurno(po, tu) {
 function poAvviaTurno() {
   const po = window._playoff; if (!po) return;
   const tu = poCorrente(po); if (!tu) return;
+  if (corsieAttive().length < 4) { toast('Con meno di 4 corsie attive la gara a rotazione e i playoff non sono ancora disponibili: manca la regola del ritardo di partenza per chi riposa. Riattiva le 4 corsie in Impostazioni', 'error'); return; }
   if (tu.slot.some(x => !x) || (tu.attesa || []).length) { toast('Assegna tutti i piloti del turno a una corsia', 'error'); return; }
   if (!tu.torneo) tu.torneo = poCreaTorneoTurno(po, tu);
   po.stato = 'in corso';
@@ -6944,7 +6971,7 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
     } else if (!on && b) b.remove();
   }
   function togglePausa() {
-    if (reale.conclusa || fineSalvata || (!simula && !reale.aperta)) return;
+    if (reale.conclusa || garaFinita || (!simula && !reale.aperta)) return;
     const P = reale.pausa, adesso = Date.now();
     const bt = overlay.querySelector('#race-pausa');
     if (!P.attiva) {
@@ -6976,7 +7003,7 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
   // ── correzione manuale dei giri (+1 / −1): solo gare reali; si registra nel log e nei risultati
   function correggiGiro(ls, delta) {
     const nome = ls.laneName || ls.lane.label;
-    if (simula || !reale.aperta || reale.conclusa || fineSalvata) { toast('Correzione possibile solo durante una gara reale', 'error'); return; }
+    if (simula || !reale.aperta || reale.conclusa || garaFinita) { toast('Correzione possibile solo durante una gara reale', 'error'); return; }
     if (ls.finished) { toast(`${nome}: già arrivata, correzione non possibile`, 'error'); return; }
     const adesso = Date.now();
     const quando = clockGara();
@@ -7050,7 +7077,7 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
       avvia() { on = true; libera(); },
       ferma() { on = false; libera(); },
       passaggio(nome) {
-        if (!on || reale.conclusa || fineSalvata || !(STATE.config || {}).rumoreAuto) return;
+        if (!on || reale.conclusa || garaFinita || !(STATE.config || {}).rumoreAuto) return;
         if (inPausa()) return;                                              // mai in pausa
         if (suonando) { try { diagPush({ kind: 'dec', t: Date.now() - DIAG.t0, text: `🔊 rumore d'auto: passaggio ${nome || ''} senza rumore (ne sta già suonando uno)` }); } catch (e) {} return; }
         suonando = true; clearTimeout(tFine); tFine = setTimeout(libera, 2300);   // il clip dura 2,09 s
@@ -7174,10 +7201,20 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
     if (!ls.partita) { ls.partita = true; updateRow(ls); diagPush({ kind: 'dec', t: Date.now() - DIAG.t0, text: `🚦 ${ls.laneName || ls.lane.label}: prima rilevazione dopo il VIA${inPausa() ? ' (in pausa)' : ''}, il contatore passa da «–» a 0` }); }
     if (inPausa()) {                                                  // in pausa le rilevazioni sono bloccate
       reale.ignoratiPausa++;
+      if (!ls.laps.length && !(p.ms > 0)) ls.toccoPartenza = true;   // il tocco di partenza avvenuto in pausa non deve diventare un giro dopo la ripresa
       diagPush({ kind: 'dec', t: Date.now() - DIAG.t0, text: `⏸ passaggio ${ls.laneName || ls.lane.label} ignorato: gara in pausa (giro DS ${p.giro})` });
       return;
     }
     if (ls.giroDS !== undefined && p.giro === ls.giroDS) return;      // stesso numero di giro già registrato: pacchetto doppio
+    // primo passaggio senza tempo dal DS-300 = tocco della linea dopo il VIA: non è mai un giro.
+    // (prima lo scartava solo il giro minimo; con una pausa prima del tocco passava i 14 s e il contagiri finiva avanti di 1)
+    if (!ls.laps.length && !ls.toccoPartenza && !(p.ms > 0)) {
+      ls.toccoPartenza = true; ls.giroDS = p.giro; ls.ultimoPassaggio = Date.now(); ls.risinc = false; ls.pausaDaSottrarre = 0;
+      reale.ricevuti++; ls.ricevuti = (ls.ricevuti || 0) + 1; aggiornaScartati();
+      rumoreAuto.passaggio(ls.laneName || ls.lane.label);
+      diagPush({ kind: 'dec', t: Date.now() - DIAG.t0, text: `🚦 ${ls.laneName || ls.lane.label}: tocco della linea di partenza (giro DS ${p.giro}), non conta come giro` });
+      return;
+    }
     rumoreAuto.passaggio(ls.laneName || ls.lane.label);               // un rumore per ogni passaggio sul sensore (anche il tocco subito dopo il VIA)
     const risinc = !!ls.risinc; ls.risinc = false;                    // primo passaggio dopo una ripresa: il contatore può essere avanti per i passaggi ignorati in pausa
     if (ls.giroDS !== undefined && p.giro > ls.giroDS + 1 && p.giro - ls.giroDS <= 20) {
@@ -7197,8 +7234,8 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
     let t;
     if (ls.laps.length === 0) t = adesso - reale.t0 - (ls.ritardo || 0) - reale.pausa.totale;     // 1° giro: orologio dell'app dal VIA, senza le pause
     else {
-      t = (p.ms > 0 && p.ms < 3600000) ? p.ms : adesso - ls.ultimoPassaggio; // poi: tempo preciso del DS-300
-      if (ls.pausaDaSottrarre) t = Math.max(1, t - ls.pausaDaSottrarre);     // il giro con la pausa non conta il tempo fermo
+      if (ls.pausaDaSottrarre) t = Math.max(1, adesso - ls.ultimoPassaggio - ls.pausaDaSottrarre);   // giro con la pausa: orologio dell'app meno la pausa (il DS-300 può aver visto passaggi ignorati)
+      else t = (p.ms > 0 && p.ms < 3600000) ? p.ms : adesso - ls.ultimoPassaggio; // poi: tempo preciso del DS-300
     }
     ls.pausaDaSottrarre = 0;
     ls.ultimoPassaggio = adesso;
@@ -7254,6 +7291,19 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
         clearTimeout(armato); fineGaraReale();
       };
       topbar.appendChild(bt);
+      const bi = document.createElement('button');
+      bi.id = 'race-interrompi';
+      bi.textContent = '✖ Interrompi';
+      bi.title = 'Ferma la gara senza salvarla (si potrà rifare da capo)';
+      bi.style.cssText = 'margin-left:8px;background:#1a1a1a;color:#ccc;border:1px solid #777;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;font-size:.8rem';
+      let armI = null;
+      bi.onclick = () => {
+        if (!armI) { bi.textContent = 'Conferma: interrompi'; armI = setTimeout(() => { armI = null; bi.textContent = '✖ Interrompi'; }, 3000); return; }
+        clearTimeout(armI); clearInterval(reale.tick); reale.conclusa = true;
+        if (!logSalvato) { logSalvato = true; salvaLogGara(); }
+        chiudiSenzaSalvare();
+      };
+      topbar.appendChild(bi);
     }
     DS300.statoCb = st => {
       if (reale.conclusa) return;
@@ -7469,29 +7519,51 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
     return risultato;
   }
 
-  let fineSalvata = false, risultatoFinale = null;
+  let fineSalvata = false, garaFinita = false, logSalvato = false, risultatoFinale = null;
   function onRaceEnd() {
-    if (!fineSalvata) {                       // salvataggio una sola volta, subito: non dipende dal clic su «Prosegui»
-      fineSalvata = true;
-      risultatoFinale = salvaRisultati();
-      if (risultatoFinale && !options.torneoId) pdfGaraSingolaAuto(risultatoFinale);
-      if (onFineCb) onFineCb(risultatoFinale);
-      if (!simula) salvaLogGara();
-    }
+    garaFinita = true;                        // la gara è finita ma NON è ancora valida: si salva solo con «Conferma e prosegui»
+    if (!simula && !logSalvato) { logSalvato = true; salvaLogGara(); }   // il log del DS-300 si salva sempre (serve anche se la gara si rigioca)
     mostraProsegui();
   }
-  function mostraProsegui() {                 // la schermata di gara resta; per andare alla classifica finale serve il clic
+  function confermaGara() {                   // solo ora la gara/batteria è valida: salvataggio, PDF, torneo
+    if (fineSalvata) return;
+    fineSalvata = true;
+    risultatoFinale = salvaRisultati();
+    if (risultatoFinale && !options.torneoId) pdfGaraSingolaAuto(risultatoFinale);
+    if (onFineCb) onFineCb(risultatoFinale);
+  }
+  function rigiocaGara() {                    // la gara si scarta e riparte da capo con gli stessi piloti, auto e corsie (illimitato)
+    DS300.ascoltatore = null; DS300.statoCb = null;
+    rumoreAuto.ferma();
+    if (raceSimTimer) clearTimeout(raceSimTimer);
+    clearInterval(reale.tick);
+    VOCE.stop();
+    overlay.remove();
+    toast('🔁 ' + (options.torneoId ? 'Batteria' : 'Gara') + ' da rigiocare: i tempi appena fatti non contano');
+    setTimeout(() => showLiveRace(setup, options, simula, onFineCb), 50);
+  }
+  function mostraProsegui() {                 // la schermata di gara resta; il giudice sceglie: conferma (vale) o rigioca
     const tb = overlay.querySelector('.race-topbar');
     const t = overlay.querySelector('#race-termina'); if (t) t.remove();
+    const ii = overlay.querySelector('#race-interrompi'); if (ii) ii.remove();
     const sc = overlay.querySelector('#race-scartati'); if (sc) sc.remove();
     const info = overlay.querySelector('#race-lap-info'); if (info) { info.textContent = '🏁 GARA TERMINATA'; info.style.whiteSpace = 'nowrap'; }
     const old = overlay.querySelector('#race-prosegui'); if (old) old.remove();
+    const oldR = overlay.querySelector('#race-rigioca'); if (oldR) oldR.remove();
+    const r = document.createElement('button');
+    r.id = 'race-rigioca';
+    r.textContent = '🔁 RIGIOCA';
+    r.title = 'Scarta questa ' + (options.torneoId ? 'batteria' : 'gara') + ' e falla ripartire da capo (decisione del giudice di gara)';
+    r.style.cssText = 'margin-left:14px;background:#222;color:#ffe066;border:2px solid #ffd60a;border-radius:8px;padding:8px 18px;font-weight:900;font-size:1.05rem;cursor:pointer;letter-spacing:1px;white-space:nowrap;flex-shrink:0';
+    let armR = null;
+    r.onclick = () => { if (fineSalvata) return; if (!armR) { r.textContent = 'Conferma: rigioca'; armR = setTimeout(() => { armR = null; r.textContent = '🔁 RIGIOCA'; }, 3000); return; } clearTimeout(armR); rigiocaGara(); };
     const b = document.createElement('button');
     b.id = 'race-prosegui';
-    b.textContent = '▶ PROSEGUI';
-    b.title = 'Vai alla classifica finale';
-    b.style.cssText = 'margin-left:14px;background:#e87820;color:#111;border:2px solid #ffb066;border-radius:8px;padding:8px 22px;font-weight:900;font-size:1.05rem;cursor:pointer;letter-spacing:2px;white-space:nowrap;flex-shrink:0';
-    b.onclick = () => { b.disabled = true; showFineBanner(); };
+    b.textContent = '✅ CONFERMA E PROSEGUI';
+    b.title = 'La ' + (options.torneoId ? 'batteria' : 'gara') + ' è valida: salva e vai alla classifica';
+    b.style.cssText = 'margin-left:10px;background:#e87820;color:#111;border:2px solid #ffb066;border-radius:8px;padding:8px 22px;font-weight:900;font-size:1.05rem;cursor:pointer;letter-spacing:1px;white-space:nowrap;flex-shrink:0';
+    b.onclick = () => { b.disabled = true; r.remove(); confermaGara(); showFineBanner(); };
+    (tb || overlay).appendChild(r);
     (tb || overlay).appendChild(b);
     const pz = overlay.querySelector('#race-pausa'); if (pz) pz.remove();
     rumoreAuto.ferma();
@@ -7512,6 +7584,9 @@ function showLiveRace(setup, options, simula = true, onFineCb = null) {
 //  chi ha un giro in meno aggiunge il giro medio del proprio pilota in quella batteria per ogni giro di ritardo.
 //  Nella batteria dopo parte subito la squadra in testa (colore + bip), le altre dopo il loro distacco in secondi.
 //  I distacchi NON si sommano: sono misurati su un orologio unico, quindi contengono già le partenze scaglionate.
+//  Dal 17 dic 2026: i giri mancanti si stimano con il giro MEDIANO (le uscite di pista non gonfiano la stima), il ritardo di
+//  ripartenza è al massimo ritMaxSec() (Impostazioni, predefinito 45 s; l'eccedenza è regalata e non si recupera) e vince chi, nell'ultima batteria, taglia
+//  per primo il traguardo con più giri (effetto elastico: l'ordine in pista dell'ultima batteria è la classifica finale).
 // ═══════════════════════════════════════════════════════════════════════════
 const O24 = { G: null, live: null };
 const O24_NOME_DEF = '24 Ore di Riallywood';
@@ -7526,9 +7601,34 @@ function o24Corsie(G) { return [...new Set(G.squadre.map(s => s.corsia0))].sort(
 function o24CorsiaIdx(G, ti, bi) { if (G.corsiaFn) return G.corsiaFn(ti, bi); const u = o24Corsie(G), pos = u.indexOf(G.squadre[ti].corsia0); return u[(pos + bi) % u.length]; }
 function o24Pilota(G, ti, bi) { return bi % 2 === 0 ? G.squadre[ti].a : G.squadre[ti].b; }
 // ritardi di partenza (ms) della batteria bi = distacchi misurati a fine della precedente; batteria 1: partono tutti insieme
+// ritardo di ripartenza massimo (Impostazioni, predefinito 45 s), per rotazione e 24 Ore: oltre, il tempo è regalato
+function ritMaxSec() { const v = parseFloat(STATE.config && STATE.config.ritMax); return (isFinite(v) && v >= 1 && v <= 600) ? v : 45; }
 function o24Ritardi(G, bi) {
-  const prev = bi > 0 ? G.batterie[bi - 1] : null;
-  return G.squadre.map((_, ti) => { const r = prev && prev.righe.find(x => x.ti === ti); return r && r.gapMs > 0 ? r.gapMs : 0; });
+  const prev = bi > 0 ? G.batterie[bi - 1] : null, max = ritMaxSec() * 1000;
+  return G.squadre.map((_, ti) => { const r = prev && prev.righe.find(x => x.ti === ti); return r && r.gapMs > 0 ? Math.min(r.gapMs, max) : 0; });
+}
+// giro mediano di un pilota in una batteria (escluso il primo giro, partenza da fermo): un'uscita di pista non sposta la stima
+// giri del leader a fine delle batterie già giocate: base del contagiri di tutti nella batteria bi (effetto elastico)
+function o24GiriBase(G, bi) {
+  let base = 0;
+  (G.batterie || []).slice(0, bi).forEach(b => {
+    const righe = (b.righe || []).filter(r => r.gapMs != null); if (!righe.length) return;
+    const lead = righe.slice().sort((x, y) => (x.gapMs - y.gapMs) || ((y.giri || 0) - (x.giri || 0)))[0];
+    base += lead.giri || 0;
+  });
+  return base;
+}
+function o24MedianaGiro(laps, fallback) {
+  const l = (laps || []).filter(t => t > 0);
+  if (!l.length) return fallback > 0 ? fallback : null;
+  const v = (l.length >= 2 ? l.slice(1) : l).slice().sort((a, b) => a - b), m = v.length >> 1;
+  return Math.round(v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2);
+}
+// ordine in pista su un orologio unico: più giri, poi chi ha chiuso prima l'ultimo giro; chi non ha ancora giri dopo, per ritardo di partenza
+function o24OrdinePista(a, b) {
+  if ((b.giri || 0) !== (a.giri || 0)) return (b.giri || 0) - (a.giri || 0);
+  if (!a.giri) return (a.ritardo || 0) - (b.ritardo || 0);
+  return (a.arrFinale ?? 1e15) - (b.arrFinale ?? 1e15);
 }
 // giro medio di un pilota in una batteria: esclude il primo giro (partenza da fermo) se ce ne sono altri
 function o24MediaGiro(laps, fallback) {
@@ -7654,25 +7754,32 @@ function o24GapTxt(r) {
   const g = r.giriRit ? ` <small style="opacity:.7">(${r.giriRit} ${r.giriRit === 1 ? 'giro' : 'giri'})</small>` : '';
   return '+' + o24Sec(r.gapMs) + ' s' + g + (r.stimato ? ' <small title="giro non chiuso: tempo stimato">~</small>' : '');
 }
-function o24Classifica(G) {                                  // classifica finale: per distacco dopo l'ultima batteria
+function o24Classifica(G) {                                  // classifica finale: vince chi, nell'ultima batteria, taglia per primo il traguardo con più giri
   const ult = G.batterie[G.batterie.length - 1]; if (!ult) return [];
-  const righe = ult.righe.slice().sort((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri));
+  const righe = ult.righe.slice().sort(G.batterie.length >= G.nBatterie ? o24OrdinePista : ((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri)));
   return righe.map((r, i) => {
     const sq = G.squadre[r.ti], tutti = G.batterie.map(b => b.righe.find(x => x.ti === r.ti)).filter(Boolean);
     const best = tutti.map(x => x.bestLap).filter(x => x > 0);
     return { pos: i + 1, ti: r.ti, squadra: sq.nome, piloti: [nomePilota(sq.a), nomePilota(sq.b)], giri: tutti.reduce((s, x) => s + (x.giri || 0), 0), giriB: tutti.map(x => x.giri || 0),
-      gapMs: r.gapMs, giriRit: r.giriRit, best: best.length ? Math.min(...best) : null, gaps: tutti.map(x => x.gapMs) };
+      gapMs: r.gapMs, giriRit: r.giriRit, best: best.length ? Math.min(...best) : null, gaps: tutti.map(x => x.gapMs), giriUlt: r.giri || 0, arrFinale: r.arrFinale };
   });
+}
+// distacco in pista a fine gara rispetto al primo: giri in meno, oppure secondi al traguardo con gli stessi giri
+function o24DistaccoPista(r, primo) {
+  if (!primo || r === primo) return 'LEADER';
+  const dg = (primo.giri || 0) - (r.giri || 0);
+  if (dg > 0) return '−' + dg + ' ' + (dg === 1 ? 'giro' : 'giri');
+  return '+' + o24Sec(Math.max(0, (r.arrFinale ?? r.totalTime ?? 0) - (primo.arrFinale ?? primo.totalTime ?? 0))) + ' s';
 }
 function o24FinaleHtml(G) {
   const esc = _cpEsc, cl = o24Classifica(G), med = ['🥇', '🥈', '🥉', '4°'];
   return `<div class="card"><div style="font-weight:800;font-size:1.15rem;margin-bottom:10px">🏆 Classifica finale</div>
-    <div class="table-wrap"><table><thead><tr><th>Pos</th><th>Squadra</th><th>Piloti</th><th>Giri percorsi</th><th>Giri per batteria</th><th>Distacco finale</th><th>Miglior giro</th><th>Distacchi per batteria</th></tr></thead><tbody>
+    <div class="table-wrap"><table><thead><tr><th>Pos</th><th>Squadra</th><th>Piloti</th><th>Giri percorsi</th><th>Giri per batteria</th><th>Distacco al traguardo</th><th>Miglior giro</th><th>Distacchi per batteria</th></tr></thead><tbody>
     ${cl.map(r => `<tr><td style="font-size:1.2rem">${med[r.pos - 1] || r.pos}</td><td style="font-weight:700">${esc(r.squadra)}</td><td>${r.piloti.map(esc).join(' · ')}</td><td>${r.giri}</td><td style="font-size:.85rem;color:var(--text2)">${r.giriB.join(' · ')}</td>
-      <td style="font-weight:800;color:#ffe066">${r.pos === 1 ? 'LEADER' : '+' + o24Sec(r.gapMs) + ' s' + (r.giriRit ? ' (' + r.giriRit + ' g)' : '')}</td><td>${r.best ? fmtGiro(r.best) : '—'}</td>
+      <td style="font-weight:800;color:#ffe066">${r.pos === 1 ? 'LEADER' : (G.batterie.length >= G.nBatterie ? o24DistaccoPista({ giri: r.giriUlt, arrFinale: r.arrFinale }, { giri: cl[0].giriUlt, arrFinale: cl[0].arrFinale }) : '+' + o24Sec(r.gapMs) + ' s' + (r.giriRit ? ' (' + r.giriRit + ' g)' : ''))}</td><td>${r.best ? fmtGiro(r.best) : '—'}</td>
       <td style="font-size:.85rem;color:var(--text2)">${r.gaps.map(g => g === 0 ? '0' : o24Sec(g)).join(' · ')}</td></tr>`).join('')}
     </tbody></table></div>
-    <div style="margin-top:8px;font-size:12px;color:var(--text2)">Si vince per <b>distacco</b>, non per giri totali: chi parte in ritardo perde giri in ogni batteria successiva (il distacco si ripete a ogni partenza), quindi la differenza di giri percorsi è maggiore dei giri di ritardo dell'ultima batteria.</div></div>${o24StoricoBatterieHtml(G)}`;
+    <div style="margin-top:8px;font-size:12px;color:var(--text2)">Effetto elastico: a ogni batteria chi è dietro riparte in ritardo del suo distacco (al massimo ${ritMaxSec()} s: il resto è regalato). Vince chi, allo scadere dell'ultima batteria, taglia per primo il traguardo con più giri. I giri percorsi in totale sono solo informativi.</div></div>${o24StoricoBatterieHtml(G)}`;
 }
 async function o24Abbandona() {
   const G = O24.G; if (!G) return;
@@ -7688,7 +7795,8 @@ function o24ApriSetup() {
   const esc = _cpEsc, piloti = (STATE.piloti || []).filter(p => p.Attivo !== false && !isDefaultPilota(p));
   if (piloti.length < 4) { toast('Servono almeno 4 piloti (2 squadre da 2): caricali da Airtable o aggiungili in Piloti', 'error'); return; }
   const optP = piloti.map(p => `<option value="${esc(p.id)}">${esc(nomePilota(p))}</option>`).join('');
-  const optL = LANES.map((l, i) => `<option value="${i}">${esc(o24LaneNome(i))}</option>`).join('');
+  const CA = corsieAttive();
+  const optL = CA.map(i => `<option value="${i}">${esc(o24LaneNome(i))}</option>`).join('');
   const old = document.getElementById('o24-setup'); if (old) old.remove();
   const ov = document.createElement('div');
   ov.id = 'o24-setup';
@@ -7697,7 +7805,7 @@ function o24ApriSetup() {
     <h3 style="margin:0 0 10px">🌙 Nuova 24 Ore di Riallywood</h3>
     <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin-bottom:10px">
       <div><label class="form-label">Nome della gara</label><input class="form-input" id="o24s-nome" value="${esc(O24_NOME_DEF)}"></div>
-      <div><label class="form-label">Squadre</label><select class="form-input" id="o24s-n" onchange="o24SetupN()"><option>2</option><option>3</option><option selected>4</option></select></div>
+      <div><label class="form-label">Squadre</label><select class="form-input" id="o24s-n" onchange="o24SetupN()">${[2, 3, 4].filter(k => k <= CA.length).map(k => `<option${k === CA.length ? ' selected' : ''}>${k}</option>`).join('')}</select></div>
       <div><label class="form-label">Minuti per batteria</label><input class="form-input" id="o24s-dur" type="number" min="1" max="30" value="6"></div></div>
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><button class="btn btn-secondary btn-sm" type="button" onclick="o24Sorteggia()">🎲 Sorteggia le corsie di partenza</button>
       <span style="color:var(--text2);font-size:12px">Il pilota A guida le batterie 1 e 3, il pilota B la 2 e la 4. Le auto restano sulle corsie: ruotano i piloti, non le auto.</span></div>
@@ -7710,7 +7818,7 @@ function o24ApriSetup() {
         <div><label class="form-label" style="font-size:11px">Pilota B (B2, B4)</label><select class="form-input" id="o24s-b-${i}"><option value="">—</option>${optP}</select></div></div>
       <div><label class="form-label" style="font-size:11px">Corsia di partenza</label><select class="form-input" id="o24s-l-${i}">${optL}</select></div></div>`).join('')}</div>
     <div style="font-weight:800;margin:14px 0 6px">🏎 Auto per corsia <span style="font-weight:400;color:var(--text2);font-size:12px">(restano sempre sulla loro corsia, per tutte le batterie)</span></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">${LANES.map((l, i) => `<div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">${LANES.map((l, i) => `<div style="${CA.includes(i) ? '' : 'display:none'}">
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:12px;font-weight:700;color:${l.color}"><span style="width:9px;height:9px;border-radius:50%;background:${l.color}"></span>${esc(o24LaneNome(i))}</div>
       ${carPickerHTML('o24s-al-' + i, DEFAULT_AUTO[i].id)}</div>`).join('')}</div>
     <div style="display:flex;gap:10px;margin-top:14px"><button class="btn btn-primary" style="flex:1;justify-content:center" onclick="o24CreaDaSetup()">🌙 Crea la gara</button>
@@ -7724,7 +7832,7 @@ function o24SetupN() {
 }
 function o24Sorteggia() {
   const n = parseInt(document.getElementById('o24s-n').value, 10) || 4;
-  const l = [0, 1, 2, 3].slice(0, n);                      // con meno di 4 squadre si usano le prime corsie; si può cambiare a mano
+  const l = corsieAttive().slice(0, n);                    // con meno squadre che corsie si usano le prime corsie attive; si può cambiare a mano
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
   l.forEach((v, i) => { const s = document.getElementById('o24s-l-' + i); if (s) s.value = String(v); });
 }
@@ -7769,8 +7877,12 @@ function o24Live(G, bi, simula, veloc) {
     const li = o24CorsiaIdx(G, ti, bi);
     return { ti, sq, li, lane: LANES[li], pil: o24Pilota(G, ti, bi), auto: o24AutoLane(G, li), r: rit[ti] || 0, laps: [], arr: [], finito: false, stimato: false, giroDS: undefined, extraMs: 0, ric: 0, corr: [] };
   });
-  const st = { t0: 0, avviata: false, sirena: false, dl: null, conclusa: false, tick: null, scartati: 0, anticipi: 0, mancanti: 0, ric: 0, cues: [], ci: 0, sim: [], fineTimer: null };
-  const clk = () => st.avviata ? (Date.now() - st.t0) * S : -1e9;
+  // contagiri dalla 2ª batteria/manche: TUTTI partono dai giri totali del leader (il distacco è già nella partenza ritardata)
+  const giriBase = o24GiriBase(G, bi);
+  const st = { t0: 0, avviata: false, sirena: false, dl: null, conclusa: false, tick: null, scartati: 0, anticipi: 0, mancanti: 0, ric: 0, cues: [], ci: 0, sim: [], fineTimer: null,
+    pausa: { attiva: false, inizio: 0, totale: 0, elenco: [] } };
+  // orologio della batteria (ms dal VIA): in pausa resta fermo; alla ripresa t0 si sposta della durata della pausa
+  const clk = () => st.avviata ? ((st.pausa.attiva ? st.pausa.inizio : Date.now()) - st.t0) * S : -1e9;
 
   // ── schermata
   const ov = document.createElement('div');
@@ -7800,14 +7912,14 @@ function o24Live(G, bi, simula, veloc) {
     #o24-ov .rw.fin::before{content:"";position:absolute;left:0;top:0;bottom:0;width:12px;background:conic-gradient(#111 25%,#fff 0 50%,#111 0 75%,#fff 0) 0 0/12px 12px}
     #o24-ov .adj{position:absolute;left:4px;bottom:2px;display:flex;gap:3px;z-index:2}
     #o24-ov .adj button{width:22px;height:18px;line-height:1;padding:0;border-radius:4px;border:1px solid #fff6;background:#0005;color:#fff;font-weight:900;cursor:pointer;opacity:.7}
-    #o24-ov .call{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#000a,#000e);text-align:center}
+    #o24-ov .call{position:absolute;inset:0;z-index:20;pointer-events:none;display:none;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#000a,#000e);text-align:center}
     #o24-ov .call b{font-size:min(30vw,52vh);line-height:1;font-weight:900;letter-spacing:-.02em;text-shadow:0 0 40px #0008}
     #o24-ov .call i{font-style:normal;font-size:clamp(1rem,3vw,2.2rem);color:#ccc;letter-spacing:6px;text-transform:uppercase;margin-top:6px}
     #o24-ov .pre{position:absolute;inset:0;z-index:15;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;padding:14px;font-family:Arial,sans-serif;overflow:auto}
   </style>
   <div class="top"><span class="tit">${G.ext ? '🔄' : '🌙'} ${esc(G.nome.toUpperCase())} · ${G.ext ? G.ext.etichetta : 'BATTERIA'} ${bi + 1}/${G.nBatterie}${simula ? ' · 🧪 SIMULAZIONE ×' + S : ''}</span><span class="clock" id="o24-clock">${o24Mmss(G.ext ? 0 : bi * durata)}</span>
     <span id="o24-btns"></span><div class="info" id="o24-info"></div></div>
-  <div class="hd"><div>Pos</div><div>Squadra · pilota</div><div>Giri</div><div>Ultimo</div><div>Migliore</div><div>Media</div><div>Distacco</div></div>
+  <div class="hd"><div>Pos</div><div>Squadra · pilota</div><div>${bi > 0 ? 'Giri tot.' : 'Giri'}</div><div>Ultimo</div><div>Migliore</div><div>Media</div><div>Distacco</div></div>
   <div class="rows" id="o24-rows"></div>
   <div class="call" id="o24-call"></div>`;
   document.body.appendChild(ov);
@@ -7815,13 +7927,14 @@ function o24Live(G, bi, simula, veloc) {
   O24.live = { ov, st, T };
 
   // ── ordine, distacchi stimati, righe
-  const statsDi = () => T.map(t => ({ n: t.laps.length, ultimo: t.arr.length ? t.arr[t.arr.length - 1] : null, avg: G.giroPerso === 'migliore' ? (t.laps.length ? Math.min(...t.laps) : null) : o24MediaGiro(t.laps, G.mediaSq && G.mediaSq[t.ti]), r: t.r }));
+  const statsDi = () => T.map(t => ({ n: t.laps.length, ultimo: t.arr.length ? t.arr[t.arr.length - 1] : null, avg: G.giroPerso === 'migliore' ? (t.laps.length ? Math.min(...t.laps) : null) : (G.giroPerso === 'media' ? o24MediaGiro : o24MedianaGiro)(t.laps, G.mediaSq && G.mediaSq[t.ti]), r: t.r }));
   const lapRef = () => { const a = statsDi().map(x => x.avg).filter(x => x > 0); return a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : 20000; };
   const calcola = () => o24Distacchi(statsDi(), lapRef());
   function righe() {
     const rows = document.getElementById('o24-rows'); if (!rows) return;
     const c = clk(), d = calcola(), nmax = Math.max(0, ...T.map(t => t.laps.length));
-    const ord = T.map((t, i) => i).sort((x, y) => { const vx = d.V[x], vy = d.V[y]; if (vx === null && vy === null) return x - y; if (vx === null) return 1; if (vy === null) return -1; return (vx - vy) || (T[y].laps.length - T[x].laps.length); });
+    const pista = i => ({ giri: T[i].laps.length, arrFinale: T[i].arr.length ? T[i].arr[T[i].arr.length - 1] : null, ritardo: T[i].r });
+    const ord = T.map((t, i) => i).sort((x, y) => o24OrdinePista(pista(x), pista(y)) || (x - y));
     if (ord.some((i, k) => rows.children[k] !== document.getElementById('o24-r' + i))) ord.forEach(i => { const e = document.getElementById('o24-r' + i); if (e) rows.appendChild(e); });
     ord.forEach((i, k) => {
       const t = T[i], e = document.getElementById('o24-r' + i); if (!e) return;
@@ -7833,7 +7946,9 @@ function o24Live(G, bi, simula, veloc) {
       else if (t.finito) { stato = (d.gap[i] === 0 && k === 0) ? '🏁 LEADER' : '🏁 +' + o24Sec(d.gap[i]); col = '#ffe066'; }
       else if (k === 0) { stato = 'LEADER'; col = '#ffe066'; }
       else { stato = '+' + o24Sec(d.gap[i] || 0) + (giriRit > 0 ? ' · ' + giriRit + 'g' : ''); col = giriRit > 0 ? '#ff8888' : '#fff'; }
-      set('pos', String(k + 1)); set('gi', t.laps.length ? String(t.laps.length) : '–');
+      set('pos', String(k + 1));
+      if (bi > 0) { set('gi', String(giriBase + t.laps.length)); set('gb', 'batt. ' + t.laps.length); }
+      else set('gi', t.laps.length ? String(t.laps.length) : '–');
       set('ul', t.laps.length ? fmtGiro(t.laps[t.laps.length - 1]) : '—');
       set('mg', t.laps.length ? fmtGiro(Math.min(...t.laps)) : '—');
       set('md', t.laps.length > 1 ? fmtGiro(o24MediaGiro(t.laps)) : '—');
@@ -7848,7 +7963,7 @@ function o24Live(G, bi, simula, veloc) {
     e.innerHTML = `${simula ? '' : `<div class="adj" style="padding:0"><button type="button" data-d="1" title="Aggiungi 1 giro (correzione manuale)">+</button><button type="button" data-d="-1" title="Togli 1 giro (correzione manuale)">−</button></div>`}
       <div class="pos">—</div>
       <div class="nm"><div class="ln">${esc(o24LaneNome(t.li))}${t.sq.nome ? ' · ' + esc(t.sq.nome) : ''}</div><div class="pl">${esc(nomePilota(t.pil))}</div>${t.auto ? `<div class="sm">${esc(autoLabel(t.auto))}</div>` : ''}</div>
-      <div><div class="gi">–</div></div><div><div class="big ul">—</div></div><div><div class="big mg" style="color:#ffe066">—</div></div><div><div class="big md">—</div></div><div><div class="gp">—</div></div>`;
+      <div><div class="gi">–</div>${bi > 0 ? '<div class="sm gb"></div>' : ''}</div><div><div class="big ul">—</div></div><div><div class="big mg" style="color:#ffe066">—</div></div><div><div class="big md">—</div></div><div><div class="gp">—</div></div>`;
     e.querySelectorAll('.adj button').forEach(b => { b.onclick = () => correggi(t, parseInt(b.dataset.d, 10)); });
     document.getElementById('o24-rows').appendChild(e);
   });
@@ -7864,13 +7979,27 @@ function o24Live(G, bi, simula, veloc) {
   function passaReale(p) {
     if (!st.avviata || st.conclusa) return;
     const t = T.find(x => x.lane.id === p.corsia); if (!t || t.finito) return;
+    if (st.pausa.attiva) {                                                               // in pausa i passaggi non contano
+      st.ignoratiPausa = (st.ignoratiPausa || 0) + 1;
+      if (!t.laps.length && !(p.ms > 0)) t.tocco = true;
+      try { diagPush({ kind: 'dec', t: Date.now() - DIAG.t0, text: '⏸ ' + o24LaneNome(t.li) + ': passaggio ignorato, gara in pausa (giro DS ' + p.giro + ')' }); } catch (e) {}
+      return;
+    }
     const c = clk();
     if (t.giroDS !== undefined && p.giro === t.giroDS) return;                           // pacchetto doppio
-    if (t.giroDS !== undefined && p.giro > t.giroDS + 1 && p.giro - t.giroDS <= 20) { st.mancanti += p.giro - t.giroDS - 1; toast('⚠ ' + o24LaneNome(t.li) + ': passaggio/i mancante/i', 'error'); }
+    if (!t.laps.length && !t.tocco && !(p.ms > 0)) {                                    // tocco della linea dopo il via: non è un giro
+      t.tocco = true; t.giroDS = p.giro; t.risinc = false; st.ric++; t.ric++;
+      if (c < t.r) st.anticipi++;
+      try { diagPush({ kind: 'dec', t: Date.now() - DIAG.t0, text: '🚦 ' + o24LaneNome(t.li) + ': tocco della linea di partenza (giro DS ' + p.giro + '), non conta come giro' + (c < t.r ? ' — ⚠ PRIMA del via della squadra' : '') }); } catch (e) {}
+      return;
+    }
+    const risinc = !!t.risinc; t.risinc = false;                                         // primo passaggio dopo una pausa: il DS-300 può essere avanti
+    if (t.giroDS !== undefined && p.giro > t.giroDS + 1 && p.giro - t.giroDS <= 20 && !risinc) { st.mancanti += p.giro - t.giroDS - 1; toast('⚠ ' + o24LaneNome(t.li) + ': passaggio/i mancante/i', 'error'); }
     t.giroDS = p.giro;
     if (c < t.r) { st.anticipi++; try { diagPush({ kind: 'dec', t: Date.now() - DIAG.t0, text: '🚦 ' + o24LaneNome(t.li) + ': passaggio PRIMA del via della squadra (' + (c / 1000).toFixed(2) + ' s < ' + (t.r / 1000).toFixed(2) + ' s): ignorato' }); } catch (e) {} return; }
     st.ric++; t.ric++;
-    let tt = t.laps.length === 0 ? c - t.r : ((p.ms > 0 && p.ms < 3600000) ? p.ms : c - t.arr[t.arr.length - 1]);
+    let tt = t.laps.length === 0 ? c - t.r : ((p.ms > 0 && p.ms < 3600000 && !t.dopoPausa) ? p.ms : c - t.arr[t.arr.length - 1]);
+    t.dopoPausa = false;
     if (!(tt > 0)) return;
     if (t.laps.length > 0) tt += t.extraMs || 0;
     if (minMs > 0 && tt < minMs) { if (t.laps.length > 0) t.extraMs = tt; st.scartati++; return; }
@@ -7964,11 +8093,32 @@ function o24Live(G, bi, simula, veloc) {
     // orologio e testo
     const el = document.getElementById('o24-clock');
     if (el) el.textContent = o24Mmss((G.ext ? 0 : bi * durata) + Math.min(Math.max(0, c), durata)) + ' / ' + o24Mmss((G.ext ? 0 : bi * durata) + durata);
-    if (!st.sirena) { const prox = T.filter(t => c < t.r).sort((a, b) => a.r - b.r)[0]; info(c < 0 ? 'Pronti…' : (prox ? '⏱ Prossima partenza: ' + o24LaneNome(prox.li).toUpperCase() + ' tra ' + Math.max(0, (prox.r - c) / 1000).toFixed(1) + ' s' : (simula ? '' : 'passaggi: ' + st.ric + (st.scartati ? ' · scartati ' + st.scartati : '') + (st.mancanti ? ' · ⚠ mancanti ' + st.mancanti : '') + (st.anticipi ? ' · anticipi ' + st.anticipi : '')))); }
+    if (st.pausa.attiva) info('⏸ GARA IN PAUSA — cronometro fermo, i passaggi non contano. Premi RIPRENDI per ripartire');
+    else if (!st.sirena) { const prox = T.filter(t => c < t.r).sort((a, b) => a.r - b.r)[0]; info(c < 0 ? 'Pronti…' : (prox ? '⏱ Prossima partenza: ' + o24LaneNome(prox.li).toUpperCase() + ' tra ' + Math.max(0, (prox.r - c) / 1000).toFixed(1) + ' s' : (simula ? '' : 'passaggi: ' + st.ric + (st.scartati ? ' · scartati ' + st.scartati : '') + (st.mancanti ? ' · ⚠ mancanti ' + st.mancanti : '') + (st.anticipi ? ' · anticipi ' + st.anticipi : '')))); }
     else { const manca = T.filter(t => !t.finito).map(t => o24LaneNome(t.li)); info(manca.length ? '🏁 Mancano: ' + manca.join(', ') : '🏁 Tutti hanno chiuso il giro'); }
     righe();
     if (st.dl !== null && c > st.dl && T.some(t => !t.finito)) chiudiMancanti();          // attesa massima 60 s dopo il primo che chiude
     if (st.sirena && T.every(t => t.finito) && !st.fineTimer) st.fineTimer = setTimeout(chiudiBatteria, 1200);
+  }
+
+  function togglePausa() {
+    if (!st.avviata || st.conclusa) return;
+    const P = st.pausa, adesso = Date.now(), bt = document.getElementById('o24-pausa');
+    if (!P.attiva) {
+      P.attiva = true; P.inizio = adesso;
+      if (bt) { bt.textContent = '▶ RIPRENDI'; bt.style.background = '#ffd60a'; bt.style.color = '#1a1400'; }
+      mostraCall('PAUSA', 'cronometro fermo', '#ffd60a', 1500);
+      try { diagPush({ kind: 'mark', t: adesso - DIAG.t0, text: 'PAUSA' }); } catch (e) {}
+    } else {
+      const dur = adesso - P.inizio;
+      P.attiva = false; P.totale += dur; P.elenco.push({ inizioMs: Math.max(0, Math.round((P.inizio - st.t0) * S)), durataMs: dur });
+      st.t0 += dur;                                                       // l'orologio riparte da dove si era fermato
+      T.forEach(t => { t.risinc = true; if (t.laps.length) t.dopoPausa = true; });
+      if (bt) { bt.textContent = '⏸ PAUSA'; bt.style.background = '#2a2a11'; bt.style.color = '#ffe066'; }
+      mostraCall('VIA!', 'ripresa', '#22dd66', 900);
+      try { diagPush({ kind: 'mark', t: adesso - DIAG.t0, text: 'RIPRESA dopo ' + (dur / 1000).toFixed(1) + ' s di pausa' }); } catch (e) {}
+    }
+    tick();
   }
 
   function pulisci() {
@@ -7988,33 +8138,54 @@ function o24Live(G, bi, simula, veloc) {
     const righeRis = T.map((t, i) => {
       const avg = o24MediaGiro(t.laps, G.mediaSq && G.mediaSq[t.ti]);
       return { ti: t.ti, squadra: t.sq.nome, li: t.li, laneId: t.lane.id, pilota: t.pil, autoId: t.auto ? t.auto.id : null, giri: t.laps.length, laps: t.laps.slice(), arr: t.arr.slice(),
-        arrFinale: t.arr.length ? t.arr[t.arr.length - 1] : null, ritardo: t.r, avg, bestLap: t.laps.length ? Math.min(...t.laps) : null, V: d.V[i], gapMs: d.gap[i],
+        arrFinale: t.arr.length ? t.arr[t.arr.length - 1] : null, ritardo: t.r, avg, mediana: o24MedianaGiro(t.laps, null), bestLap: t.laps.length ? Math.min(...t.laps) : null, V: d.V[i], gapMs: d.gap[i],
         giriRit: nmax - t.laps.length, stimato: !!t.stimato, leader: ordV[0] === i, corr: t.corr.slice() };
     });
-    const bat = { n: bi + 1, simulata: !!simula, durataMs: durata, t0: st.t0, righe: righeRis, ordine: ordV.map(i => T[i].ti) };
-    if (G.ext) { pulisci(); try { await G.ext.fine(bat, T, { ov, nmax, t0: st.t0, simula: !!simula }); } catch (e) { console.error('fine manche', e); toast('⚠ Errore a fine manche: ' + (e && e.message || e), 'error'); } return; }
+    const bat = { n: bi + 1, simulata: !!simula, durataMs: durata, t0: st.t0, righe: righeRis, ordine: ordV.map(i => T[i].ti),
+      ...(st.pausa.elenco.length ? { pause: st.pausa.elenco.slice() } : {}) };
+    try { VOCE.stop(); } catch (e) {}
+    riepilogo(bat);                                   // niente si salva finché non si preme «Conferma e prosegui»
+  }
+  // conferma: solo ora la batteria/manche è valida e si salva
+  async function conferma(bat) {
+    if (G.ext) { pulisci(); try { await G.ext.fine(bat, T, { ov, nmax: Math.max(0, ...bat.righe.map(r => r.giri)), t0: bat.t0, simula: !!simula }); } catch (e) { console.error('fine manche', e); toast('⚠ Errore a fine manche: ' + (e && e.message || e), 'error'); } return; }
     G.batterie.push(bat);
     G.mediaSq = G.mediaSq || {};
-    T.forEach(t => { const tutte = [].concat(...G.batterie.map(b => (b.righe.find(x => x.ti === t.ti) || { laps: [] }).laps.slice(1))); if (tutte.length) G.mediaSq[t.ti] = Math.round(tutte.reduce((a, b) => a + b, 0) / tutte.length); });
+    T.forEach(t => { const tutte = [].concat(...G.batterie.map(b => (b.righe.find(x => x.ti === t.ti) || { laps: [] }).laps.slice(1))); if (tutte.length) { const v = tutte.filter(x => x > 0).sort((a, b) => a - b), m = v.length >> 1; if (v.length) G.mediaSq[t.ti] = Math.round(v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2); } });
     if (G.batterie.length >= G.nBatterie) G.stato = 'concluso';
     await o24Salva(G);
     if (G.stato === 'concluso') mDbSave('ore24-' + G.id, G);
-    await o24SalvaRecordBatteria(G, bat, T, st.t0);
-    riepilogo(bat);
+    await o24SalvaRecordBatteria(G, bat, T, bat.t0);
+    pulisci(); ov.remove(); o24Render();
+  }
+  function rigioca() {                                 // la batteria/manche si scarta e si rigioca da capo (illimitato)
+    pulisci(); ov.remove();
+    toast('🔁 ' + (G.ext ? 'Manche' : 'Batteria') + ' ' + (bi + 1) + ' da rigiocare: i tempi appena fatti non contano');
+    setTimeout(() => o24Live(G, bi, simula, veloc), 50);
   }
   function riepilogo(bat) {
-    const ord = bat.righe.slice().sort((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri)), ultima = G.stato === 'concluso';
-    const prossime = ultima ? null : o24Ritardi(G, bi + 1);
+    const ultima = bi + 1 >= G.nBatterie;                                         // ultima batteria/manche: ordine in pista
+    const ord = ultima ? bat.righe.slice().sort(o24OrdinePista)                       // ultima batteria: vince chi taglia per primo il traguardo con più giri
+      : bat.righe.slice().sort((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri));
+    const prossime = ultima ? null : o24Ritardi({ ...G, batterie: G.batterie.concat([bat]) }, bi + 1);
+    const tot = r => giriBase + r.giri;
+    const etich = G.ext ? 'MANCHE' : 'BATTERIA';
     ov.innerHTML = `<div style="flex:1;min-height:0;overflow:auto;padding:6px 8px;font-family:Arial,sans-serif">
-      <div style="font-size:clamp(1.1rem,2.6vw,1.9rem);font-weight:900;color:#e87820;letter-spacing:2px;margin-bottom:8px">${ultima ? '🏁 GARA CONCLUSA — CLASSIFICA' : '🏁 FINE BATTERIA ' + (bi + 1) + ' — DISTACCHI'}</div>
-      <table style="width:100%;border-collapse:collapse;font-size:clamp(.8rem,1.9vw,1.25rem)"><thead><tr style="color:#aaa;text-align:left"><th style="padding:4px 6px">#</th><th>Squadra</th><th>Pilota</th><th>Corsia</th><th>Giri</th><th>Giro medio</th><th>Distacco</th>${ultima ? '' : '<th>Ripartenza</th>'}</tr></thead><tbody>
-      ${ord.map((r, k) => { const l = LANES[r.li]; return `<tr style="background:${l.color}26;border-top:2px solid ${l.color}"><td style="padding:6px;font-weight:900">${k + 1}</td><td style="font-weight:800">${esc(r.squadra)}</td><td>${esc(nomePilota(r.pilota))}</td>
-        <td style="color:${l.color};font-weight:800">${esc(o24LaneNome(r.li))}</td><td>${r.giri}</td><td>${r.avg ? fmtGiro(r.avg) : '—'}</td>
-        <td style="font-weight:900;color:#ffe066">${k === 0 ? 'LEADER' : '+' + o24Sec(r.gapMs) + ' s' + (r.giriRit ? ' (' + r.giriRit + ' ' + (r.giriRit === 1 ? 'giro' : 'giri') + ')' : '')}${r.stimato ? ' ~' : ''}</td>
-        ${ultima ? '' : `<td style="color:#6be28f">${prossime[r.ti] ? '+' + o24Sec(prossime[r.ti]) + ' s' : 'subito'}</td>`}</tr>`; }).join('')}</tbody></table>
-      ${bat.righe.some(r => r.stimato) ? '<div style="color:#ffb347;font-size:.85rem;margin-top:6px">~ giro non chiuso: tempo stimato col giro medio del pilota</div>' : ''}
-      <div style="margin-top:12px;display:flex;gap:10px"><button id="o24-ok" style="background:#e87820;color:#050508;border:none;border-radius:8px;padding:10px 24px;font-weight:900;font-size:1rem;cursor:pointer">${ultima ? '🏆 Classifica finale' : '▶ Continua'}</button></div></div>`;
-    ov.querySelector('#o24-ok').onclick = () => { ov.remove(); o24Render(); };
+      <div style="font-size:clamp(1.1rem,2.6vw,1.9rem);font-weight:900;color:#e87820;letter-spacing:2px;margin-bottom:8px">${ultima ? '🏁 GARA CONCLUSA — CLASSIFICA' : '🏁 FINE ' + etich + ' ' + (bi + 1) + ' — DISTACCHI'}${simula ? ' · 🧪 prova' : ''}</div>
+      <table style="width:100%;border-collapse:collapse;font-size:clamp(.8rem,1.9vw,1.25rem)"><thead><tr style="color:#aaa;text-align:left"><th style="padding:4px 6px">#</th><th>${G.ext ? 'Pilota' : 'Squadra'}</th>${G.ext ? '' : '<th>Pilota</th>'}<th>Corsia</th><th>Giri</th>${bi > 0 ? '<th>Giri totali</th>' : ''}<th>Giro medio</th><th>Distacco</th>${prossime ? '<th>Ripartenza</th>' : ''}</tr></thead><tbody>
+      ${ord.map((r, k) => { const l = LANES[r.li], rip = prossime ? prossime[r.ti] : 0, gift = prossime && r.gapMs > rip; return `<tr style="background:${l.color}26;border-top:2px solid ${l.color}"><td style="padding:6px;font-weight:900">${k + 1}</td>${G.ext ? '' : `<td style="font-weight:800">${esc(r.squadra)}</td>`}<td>${esc(nomePilota(r.pilota))}</td>
+        <td style="color:${l.color};font-weight:800">${esc(o24LaneNome(r.li))}</td><td>${r.giri}</td>${bi > 0 ? `<td style="font-weight:800">${tot(r)}</td>` : ''}<td>${r.avg ? fmtGiro(r.avg) : '—'}</td>
+        <td style="font-weight:900;color:#ffe066">${k === 0 ? 'LEADER' : (ultima ? (r.giri < ord[0].giri ? '−' + (ord[0].giri - r.giri) + ' ' + (ord[0].giri - r.giri === 1 ? 'giro' : 'giri') : '+' + o24Sec(Math.max(0, (r.arrFinale || 0) - (ord[0].arrFinale || 0))) + ' s') : '+' + o24Sec(r.gapMs) + ' s' + (r.giriRit ? ' (' + r.giriRit + ' ' + (r.giriRit === 1 ? 'giro' : 'giri') + ')' : ''))}${r.stimato ? ' ~' : ''}</td>
+        ${prossime ? `<td style="color:#6be28f">${rip ? '+' + o24Sec(rip) + ' s' + (gift ? ' <small style="color:#ffb347">(max ' + ritMaxSec() + ' s)</small>' : '') : 'subito'}</td>` : ''}</tr>`; }).join('')}</tbody></table>
+      ${bat.righe.some(r => r.stimato) ? '<div style="color:#ffb347;font-size:.85rem;margin-top:6px">~ giro non chiuso: tempo stimato col giro mediano del pilota</div>' : ''}
+      ${bat.pause ? `<div style="color:#ffe066;font-size:.85rem;margin-top:6px">⏸ ${bat.pause.length} pausa/e, ${o24Sec(bat.pause.reduce((s, x) => s + x.durataMs, 0))} s in totale (non conteggiate)</div>` : ''}
+      <div style="margin-top:10px;color:#ccc;font-size:.95rem">La ${G.ext ? 'manche' : 'batteria'} vale solo dopo «Conferma e prosegui». Se c'è stato un incidente il giudice può farla rigiocare.</div>
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap"><button id="o24-ok" style="background:#e87820;color:#050508;border:none;border-radius:8px;padding:10px 24px;font-weight:900;font-size:1rem;cursor:pointer">✅ Conferma e prosegui</button>
+        <button id="o24-rigioca" style="background:#222;color:#ffe066;border:2px solid #ffd60a;border-radius:8px;padding:10px 24px;font-weight:900;font-size:1rem;cursor:pointer">🔁 Rigioca</button></div></div>`;
+    const ok = ov.querySelector('#o24-ok'), rg = ov.querySelector('#o24-rigioca');
+    ok.onclick = async () => { ok.disabled = true; rg.disabled = true; ok.textContent = '💾 Salvataggio…'; await conferma(bat); };
+    let arm = null;
+    rg.onclick = () => { if (!arm) { rg.textContent = 'Conferma: rigioca'; arm = setTimeout(() => { arm = null; rg.textContent = '🔁 Rigioca'; }, 3000); return; } clearTimeout(arm); rigioca(); };
   }
 
   // ── avvio
@@ -8025,8 +8196,14 @@ function o24Live(G, bi, simula, veloc) {
     if (simula) preparaSim(); else { DS300.ascoltatore = passaReale; DS300.statoCb = s => { if (s.state === 'error' || s.state === 'closed') { toast('⚠ Collegamento con il DS-300 perso: usa «Chiudi i giri mancanti» o abbandona', 'error'); info('⚠ DS-300 SCOLLEGATO'); } }; }
     st.tick = setInterval(tick, 40);
     const b = document.getElementById('o24-btns');
-    if (b) { const x = document.createElement('button'); x.className = 'btn2'; x.textContent = '✖ Annulla batteria'; let arm = null;
-      x.onclick = () => { if (!arm) { x.textContent = 'Conferma: annulla'; arm = setTimeout(() => { arm = null; x.textContent = '✖ Annulla batteria'; }, 3000); return; } esci(); }; b.appendChild(x); }
+    if (b) {
+      const pz = document.createElement('button'); pz.id = 'o24-pausa'; pz.className = 'btn2'; pz.textContent = '⏸ PAUSA';
+      pz.style.cssText = 'background:#2a2a11;color:#ffe066;border-color:#ffd60a;font-weight:900;margin-right:6px';
+      pz.title = 'Ferma il cronometro (come una safety car): i passaggi in pausa non contano';
+      pz.onclick = togglePausa; b.appendChild(pz);
+      const x = document.createElement('button'); x.className = 'btn2'; x.textContent = '✖ Interrompi'; let arm = null;
+      x.title = 'Interrompe la ' + (G.ext ? 'manche' : 'batteria') + ' senza salvarla: si potrà rigiocare';
+      x.onclick = () => { if (!arm) { x.textContent = 'Conferma: interrompi'; arm = setTimeout(() => { arm = null; x.textContent = '✖ Interrompi'; }, 3000); return; } esci(); }; b.appendChild(x); }
     tick();
   }
   // schermata prima del via (controllo DS-300 nelle gare vere)
@@ -8062,10 +8239,11 @@ function o24Live(G, bi, simula, veloc) {
 // ═══════════════ salvataggio per Storico / database giri ═══════════════
 async function o24SalvaRecordBatteria(G, bat, T, t0) {
   try {
-    const ord = bat.righe.slice().sort((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri));
+    const ord = bat.righe.slice().sort(bat.n >= G.nBatterie ? o24OrdinePista : ((a, b) => ((a.gapMs ?? 1e12) - (b.gapMs ?? 1e12)) || (b.giri - a.giri)));
     const risultato = {
       id: 'gara-24h-' + G.id + '-b' + bat.n, data: G.creato, tipo: 'tempo', valore: G.durataMin, simulata: !!bat.simulata, modalita: '24 ore',
       torneoId: G.id, torneoNome: G.nome, playoffId: null, batteria: bat.n, circuito: giriCirc(), sensoMarcia: G.sensoMarcia ? sensoNorm(G.sensoMarcia) : giriSenso(),
+      ...(bat.n >= G.nBatterie ? { regola: 'pista' } : {}), ...(bat.pause ? { pause: bat.pause } : {}),
       classifica: ord.map((r, i) => {
         const a = o24AutoLane(G, r.li), p = r.pilota;
         return { pos: i + 1, lane: r.laneId, laneLabel: LANES[r.li].label, laneName: o24LaneNome(r.li), squadra: r.squadra, squadraIdx: r.ti,
@@ -8099,7 +8277,7 @@ function o24StoricoEvento(lista) {
     e.piloti.add(nomePilota(r.pilota)); e.giri += r.giri || 0; if (r.bestLap > 0 && (e.best === null || r.bestLap < e.best)) e.best = r.bestLap; sq.set(k, e);
   }));
   const rows = (ult.classifica || []).map((r, i) => { const e = sq.get(r.squadraIdx) || { nome: r.squadra, piloti: new Set(), giri: 0, best: null };
-    return `<tr><td>${i + 1}</td><td style="font-weight:700">${esc(e.nome)}</td><td>${[...e.piloti].map(esc).join(' · ')}</td><td>${e.giri}</td><td style="color:#ffe066;font-weight:700">${i === 0 ? 'LEADER' : '+' + o24Sec(r.distacco || 0) + ' s' + (r.giriRitardo ? ' (' + r.giriRitardo + ' g)' : '')}</td><td>${e.best ? fmtGiro(e.best) : '—'}</td></tr>`; }).join('');
+    return `<tr><td>${i + 1}</td><td style="font-weight:700">${esc(e.nome)}</td><td>${[...e.piloti].map(esc).join(' · ')}</td><td>${e.giri}</td><td style="color:#ffe066;font-weight:700">${i === 0 ? 'LEADER' : (tutteB >= 4 && ult.regola === 'pista' ? o24DistaccoPista(r, ult.classifica[0]) : '+' + o24Sec(r.distacco || 0) + ' s' + (r.giriRitardo ? ' (' + r.giriRitardo + ' g)' : ''))}</td><td>${e.best ? fmtGiro(e.best) : '—'}</td></tr>`; }).join('');
   return { intest: '<th>Pos</th><th>Squadra</th><th>Piloti</th><th>Giri percorsi</th><th>Distacco</th><th>Miglior giro</th>', righe: rows, parziale: tutteB < 4 };
 }
 /*O24-END*/
